@@ -301,3 +301,14 @@ export function routeStops(step: StepId, a: Answers): { section: string; done: n
     return { section, done: own.filter((s) => steps.indexOf(s) <= at).length, total: own.length };
   });
 }
+
+export type Pose = "wave" | "point" | "rest" | "think" | "cheer" | "open";
+
+/** What Via's hands and feet are doing. Folded and still on personal questions, whatever else is happening. */
+export function viaPose(step: StepId, mood: Mood): Pose {
+  if (isSensitive(step)) return "rest";
+  if (step === "hello") return "wave";
+  if (mood === "thinking") return "think";
+  if (step === "done") return "cheer";
+  return step === "review" || mood === "unsure" ? "open" : "point";
+}
