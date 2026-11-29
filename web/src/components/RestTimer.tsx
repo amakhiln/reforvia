@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { ViaPeek } from "./via/ViaPeek";
 
 export function RestTimer({
   endsAt,
@@ -55,20 +56,22 @@ export function RestTimer({
         <div className="h-1 bg-surface-2">
           <div className="h-full bg-accent transition-[width] duration-300" style={{ width: `${pct}%` }} />
         </div>
-        <div className="flex items-center gap-3 px-4 py-3">
+        <div className="flex items-center gap-2 px-4 py-3">
+          {/* breathes with you, perks up when rest is over; dropped on narrow screens so the countdown and buttons keep their room */}
+          <ViaPeek face={finished ? "happy" : "idle"} size={32} line="" jump={finished} className="max-[379px]:hidden" />
           <div className="min-w-0 flex-1">
             <p className="tag text-muted">{finished ? "Rest over" : "Rest"}</p>
-            <p className={`font-mono text-3xl font-semibold tabular-nums ${finished ? "text-accent" : ""}`}>
+            <p className={`font-mono text-3xl font-semibold tabular-nums max-[359px]:text-2xl ${finished ? "text-accent" : ""}`}>
               {finished ? "Go!" : `${mm}:${ss}`}
             </p>
           </div>
-          <button onClick={() => onAdjust(-15)} className="h-10 rounded-lg bg-surface-2 px-3 font-mono text-sm font-medium" aria-label="Subtract 15 seconds">
+          <button onClick={() => onAdjust(-15)} className="h-10 rounded-lg bg-surface-2 px-3 font-mono text-sm font-medium max-[359px]:px-2" aria-label="Subtract 15 seconds">
             −15s
           </button>
-          <button onClick={() => onAdjust(15)} className="h-10 rounded-lg bg-surface-2 px-3 font-mono text-sm font-medium" aria-label="Add 15 seconds">
+          <button onClick={() => onAdjust(15)} className="h-10 rounded-lg bg-surface-2 px-3 font-mono text-sm font-medium max-[359px]:px-2" aria-label="Add 15 seconds">
             +15s
           </button>
-          <button onClick={onDismiss} className="tag h-10 rounded-lg bg-accent px-4 text-accent-ink">
+          <button onClick={onDismiss} className="tag h-10 rounded-lg bg-accent px-4 text-accent-ink max-[359px]:px-2.5">
             Skip
           </button>
         </div>

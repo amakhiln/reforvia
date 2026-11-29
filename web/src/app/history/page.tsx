@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { EmptyState } from "@/components/via/EmptyState";
 import { AppShell, ErrorNotice, Spinner } from "@/components/AppShell";
 import { ChevronIcon } from "@/components/icons";
 import { formatKg } from "@/lib/progression";
@@ -47,10 +48,7 @@ export default function HistoryPage() {
       {error && <ErrorNotice message={error} onRetry={retry} />}
       {!error && !rows && <Spinner />}
       {rows && rows.length === 0 && (
-        <div className="rounded-2xl border border-line bg-surface p-6 text-sm">
-          <p className="font-semibold">No workouts yet</p>
-          <p className="mt-1 text-muted">Finish your first session and it will show up here.</p>
-        </div>
+        <EmptyState moment="emptyHistory" title="No workouts yet" text="Finish your first session and it will show up here." />
       )}
       {rows && rows.length > 0 && (
         <ul className="space-y-3">

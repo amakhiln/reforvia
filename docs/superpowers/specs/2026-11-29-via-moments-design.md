@@ -1,6 +1,6 @@
 # Via around the app
 
-Status: approved on 2026-11-29. Nothing is built yet; it comes after the setup chat.
+Status: approved and built on 2026-11-29. Changes made while building are listed at the end.
 
 ## Why
 Via should feel like a companion beyond setup, helping at real moments without getting in the way.
@@ -37,3 +37,12 @@ except setup. Stored on the device only (localStorage; Full if unavailable).
 ## Done when
 Unit tests for lines, setting and summary; each moment viewed in dark, light and reduced motion at phone width; Off
 and Quiet checked; the rest timer's buttons still reachable.
+
+## Changes made while building
+- On empty screens and errors, Via's line takes the place of the screen's own sentence in Full; Quiet and Off show the
+  original text.
+- A new best must beat every earlier session of that exercise; ties and first times do not count. If the lookup takes
+  over 2.5 seconds, the finish card shows the sets only.
+- The "Workout finished" toast now appears only when there is no finish card (Via off, or storage blocked).
+- The rest timer drops Via below 380 px wide, and shrinks its countdown below 360 px so it no longer runs into the
+  buttons.

@@ -8,9 +8,12 @@ import { PlusIcon } from "@/components/icons";
 import { ExerciseCard } from "@/components/ExerciseCard";
 import { ExercisePicker, type Found } from "@/components/ExercisePicker";
 import { RestTimer } from "@/components/RestTimer";
+import { useViaMode } from "@/components/via/useViaMode";
 import type { SetValues } from "@/components/SetRow";
 import { formatLongDate } from "@/lib/dates";
 import { defaultRep, replacementPatch } from "@/lib/repTarget";
+import { localISO } from "@/lib/dates";
+import { newBest, type Finish } from "@/lib/viaMoments";
 import { defaultRestSeconds } from "@/lib/progression";
 import { getSupabase } from "@/lib/supabase/client";
 import { fetchBundle, takeBundle, type WorkoutBundle } from "@/lib/workoutBundle";
@@ -31,6 +34,8 @@ export function WorkoutClient() {
   const [resetting, setResetting] = useState(false);
   const [alsoPlan, setAlsoPlan] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const viaMode = useViaMode();
+  const [finishing, setFinishing] = useState(false);
   const [rest, setRest] = useState<{ endsAt: number; total: number } | null>(null);
   const userId = useRef<string | null>(null);
 
@@ -202,17 +207,45 @@ export function WorkoutClient() {
     else patchItem(item.id, (it) => ({ ...it, notes: notes || null }));
   };
 
+  /** What was logged, and any new best. The bests are a nicety: a slow or failed lookup just leaves them out. */
+  async function summarise(list: WorkoutExercise[]): Promise<Finish> {
+    const sets = list.reduce((n, i) => n + i.set_logs.length, 0);
+    const lifted = list.filter((i) => i.set_logs.some((s) => Number(s.load_kg) > 0));
+    const look = Promise.all(
+      lifted.map(async (i) => {
+        const { data, error } = await getSupabase().rpc("exercise_history", { p_exercise_id: i.exercise_id });
+        return !error && newBest(data ?? [], id) ? i.exercises.name : null;
+      }),
+    ).then((found) => found.filter((n): n is string => n !== null), () => []);
+    const bests = await Promise.race([look, new Promise<string[]>((done) => setTimeout(() => done([]), 2500))]);
+    return { sets, bests };
+  }
+
   async function setFinished(finished: boolean) {
-    const { error } = await getSupabase()
-      .from("workouts")
-      .update({ finished_at: finished ? new Date().toISOString() : null })
-      .eq("id", id);
-    if (error) return flash(`Couldn’t update workout: ${msg(error)}`);
-    if (finished) {
-      toast.success("Workout finished");
+    if (finishing) return;
+    setFinishing(true);
+    try {
+      const { error } = await getSupabase()
+        .from("workouts")
+        .update({ finished_at: finished ? new Date().toISOString() : null })
+        .eq("id", id);
+      if (error) return flash(`Couldn’t update workout: ${msg(error)}`);
+      if (!finished) return setWorkout((w) => (w ? { ...w, finished_at: null } : w));
+      let shown = false;
+      if (viaMode !== "off") {
+        const summary = await summarise(items ?? []);
+        try {
+          sessionStorage.setItem("via-finish", JSON.stringify({ on: localISO(), ...summary }));
+          shown = true;
+        } catch {
+          /* without storage the toast below says it instead */
+        }
+      }
+      if (!shown) toast.success("Workout finished");
       router.push("/");
+    } finally {
+      setFinishing(false);
     }
-    else setWorkout((w) => (w ? { ...w, finished_at: null } : w));
   }
 
   async function addExercise(ex: Found, alsoPlan: boolean) {
@@ -490,12 +523,13 @@ export function WorkoutClient() {
           )}
 
           <button
-            onClick={() => setFinished(!workout.finished_at)}
+            onClick={() => void setFinished(!workout.finished_at)}
+            disabled={finishing}
             className={`h-13 w-full rounded-xl py-3.5 text-base font-semibold ${
               workout.finished_at ? "bg-surface-2 text-ink" : "bg-accent text-accent-ink"
             }`}
           >
-            {workout.finished_at ? "Reopen workout" : "Finish workout"}
+            {finishing ? <InlineSpinner /> : workout.finished_at ? "Reopen workout" : "Finish workout"}
           </button>
 
           {confirmReset ? (

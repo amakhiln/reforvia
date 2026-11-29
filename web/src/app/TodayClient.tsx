@@ -11,6 +11,10 @@ import { SkipControl } from "@/components/SkipControl";
 import { dateInWeek, skipFor, type Skip } from "@/lib/skips";
 import { ChevronIcon } from "@/components/icons";
 import { ViaAvatar } from "@/components/ViaAvatar";
+import { useViaMode } from "@/components/via/useViaMode";
+import { ViaPeek } from "@/components/via/ViaPeek";
+import { ViaSetting } from "@/components/via/ViaSetting";
+import { finishLine, parseFinish, type Finish } from "@/lib/viaMoments";
 import { DAY_NAMES, formatLongDate, isoWeekday, localISO, startOfWeekISO } from "@/lib/dates";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getSupabase } from "@/lib/supabase/client";
@@ -27,6 +31,8 @@ export function TodayClient() {
   const [workouts, setWorkouts] = useState<Workout[]>([]);
   const [skips, setSkips] = useState<Skip[] | null>(null); // null until loaded, or if the database has no skip table yet
   const [error, setError] = useState<string | null>(null);
+  const viaMode = useViaMode();
+  const [finish, setFinish] = useState<Finish | null>(null); // the workout just finished, shown once
   const [setup, setSetup] = useState<{ show: "card" | "none"; done: boolean }>({ show: "none", done: false });
   // Next keeps this view alive when you open a workout, so "busy" must come from live state that ends by itself:
   // `starting` while the workout is created, `navigating` until the next screen has rendered.
@@ -63,6 +69,13 @@ export function TodayClient() {
       if (wErr) throw wErr;
       setSessions((s ?? []) as ProgramSession[]);
       setWorkouts((w ?? []) as Workout[]);
+      try {
+        const done = parseFinish(sessionStorage.getItem("via-finish"), localISO());
+        sessionStorage.removeItem("via-finish");
+        if (done) setFinish(done);
+      } catch {
+        /* no storage, no card */
+      }
       // Separate from the main load on purpose: without migration 0026 the screen still works, just with no skip control.
       const marks = await sb.from("session_skips").select("id,session_id,session_name,skipped_on,reason").gte("skipped_on", startOfWeekISO());
       setSkips(marks.error ? null : ((marks.data ?? []) as Skip[]));
@@ -91,6 +104,7 @@ export function TodayClient() {
     // workout was started or reset. State is only set after the awaited requests resolve.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (isSupabaseConfigured && pathname === "/") void load();
+    return () => setFinish(null); // leaving Today puts the finish card away
   }, [load, pathname]);
 
   const workoutFor = useMemo(() => {
@@ -153,9 +167,11 @@ export function TodayClient() {
 
       {sessions && (
         <div className="space-y-8">
+          {finish && <ViaPeek line={finishLine(finish)} face="happy" pose="cheer" size={64} jump className="pt-2" />}
           {setup.show === "card" && (
             <Link href="/welcome" className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4">
-              <ViaAvatar size={48} />
+              {/* one Via on a screen, and none when it is off */}
+              {viaMode !== "off" && !finish && <ViaAvatar size={48} />}
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold">Finish setting up with Via</span>
                 <span className="mt-0.5 block text-sm text-muted">A few questions about you, your training and your food.</span>
@@ -255,6 +271,8 @@ export function TodayClient() {
           </section>
 
           <ResetWeek onDone={() => void load()} />
+
+          <ViaSetting />
 
           <p className="text-center text-xs text-muted">
             Want to see past sessions? <Link href="/history" className="text-accent underline">Open history</Link>
