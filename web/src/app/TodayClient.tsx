@@ -70,14 +70,14 @@ export function TodayClient() {
       if (sErr) throw sErr;
       if (wErr) throw wErr;
       setSessions((s ?? []) as ProgramSession[]);
-      // Offered until the active plan is one the huddle made. A failed read (or no column yet) offers nothing.
+      // Offered until the user has had a plan from a huddle, in use or not. A failed read offers nothing.
       if (canHuddle(row) === "ok") {
         void sb
           .from("programs")
-          .select("source")
-          .eq("id", programId)
-          .maybeSingle()
-          .then(({ data }: { data: { source?: string } | null }) => setOfferHuddle(Boolean(data) && data!.source !== "huddle"));
+          .select("id")
+          .eq("source", "huddle")
+          .limit(1)
+          .then(({ data, error }: { data: unknown[] | null; error: unknown }) => setOfferHuddle(!error && data?.length === 0));
       } else setOfferHuddle(false);
       setWorkouts((w ?? []) as Workout[]);
       try {
