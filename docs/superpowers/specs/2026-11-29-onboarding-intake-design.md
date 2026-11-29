@@ -137,3 +137,11 @@ Component split, Via's exact hue and shape, wording of "Why I ask", transitions.
 - A listed allergy without a medical flag tells the Nutrition agent to keep suggesting other foods (a model had
   refused all snack advice).
 - Via uses the app's orange and ink as fixed colours; a hue setting alone drew pink.
+
+## Update: order and motion
+- Sex, then height and weight, now follow the year of birth. The age check still comes first. This means body figures
+  are asked before the health check; they stay skippable.
+- Via drops in and winks on hello, hops to each new question, nods at a tapped choice (the same for every answer) and
+  celebrates at the end. On sex, height and weight, health and injuries Via only breathes. Wink is an added face.
+- Progress is a route through the four parts; the hello screen draws it. Questions slide in the way you are travelling.
+- With motion turned off, nothing travels: new content only fades in.

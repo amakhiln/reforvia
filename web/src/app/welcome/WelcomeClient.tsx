@@ -9,16 +9,18 @@ import { ChevronIcon } from "@/components/icons";
 import { AskVia } from "@/components/intake/AskVia";
 import { Question } from "@/components/intake/Question";
 import { Review } from "@/components/intake/Review";
-import { ViaAvatar } from "@/components/ViaAvatar";
+import { RouteAhead, RouteProgress } from "@/components/intake/Route";
+import { ViaStage } from "@/components/intake/ViaStage";
 import { COACH_URL, pingCoach } from "@/lib/coach";
 import {
-  STEPS, firstUnanswered, isMinor, mergeProfile, nextStep, nutritionRow, prevStep, resumeStep, savedStatus, stepError, viaMood, visibleSteps,
+  STEPS, firstUnanswered, isMinor, isSensitive, mergeProfile, nextStep, nutritionRow, prevStep, resumeStep, savedStatus, stepError, viaMood, visibleSteps,
   type Answers, type IntakeRow, type IntakeStatus, type SavedProfile, type StepId,
 } from "@/lib/intake";
 import { getSupabase } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : ((e as { message?: string })?.message ?? "Something went wrong"));
+const TYPED: (keyof Answers)[] = ["name", "birth_year", "height_cm", "weight_kg", "injury_note", "allergy_note", "dislikes"];
 const OPTIONAL: Partial<Record<StepId, (keyof Answers)[]>> = { name: ["name"], sex: ["sex", "height_cm", "weight_kg"], body: ["height_cm", "weight_kg"] };
 
 /** What is saved: no empty strings, and no height or weight once sex is skipped. */
@@ -45,6 +47,8 @@ export function WelcomeClient() {
   const [asking, setAsking] = useState(false);
   const [minor, setMinor] = useState(false);
   const [awake, setAwake] = useState(false);
+  const [backwards, setBackwards] = useState(false); // which way the next question slides in
+  const [nod, setNod] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const userId = useRef<string | null>(null);
   const hasProfile = useRef(false);
@@ -56,6 +60,8 @@ export function WelcomeClient() {
     setProblem(null);
     setMinor(false);
     setFromReview(false);
+    setBackwards(false);
+    setNod(0);
     try {
       const sb = getSupabase();
       const { data: auth } = await sb.auth.getSession();
@@ -142,16 +148,21 @@ export function WelcomeClient() {
   function back() {
     setAnswers(saved.current); // what was not continued from is not kept
     go(fromReview ? "review" : prevStep(step, saved.current));
+    setBackwards(true);
   }
 
   function go(to: StepId) {
     setProblem(null);
+    setBackwards(false);
+    setNod(0);
     setStep(to);
     if (to === "review") setFromReview(false);
   }
 
   function change(patch: Answers) {
     setProblem(null);
+    // Via nods at a tapped choice, the same for every answer, and never on a personal question.
+    if (!isSensitive(step) && Object.keys(patch).some((k) => !TYPED.includes(k as keyof Answers))) setNod((n) => n + 1);
     // A new training goal brings its own eating goal again.
     setAnswers((a) => ({ ...a, ...patch, ...(patch.goal && patch.goal !== a.goal ? { eating_goal: undefined } : {}) }));
   }
@@ -231,7 +242,7 @@ export function WelcomeClient() {
   const title = minor ? "I’m sorry" : step === "done" && answers.name ? `You’re all set, ${answers.name}` : STEPS[step].title;
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col px-5 pb-10 pt-[max(env(safe-area-inset-top),1rem)]">
+    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col overflow-x-clip px-5 pb-10 pt-[max(env(safe-area-inset-top),1rem)]">
       {!isSupabaseConfigured && <SetupNotice />}
       {loadError && (
         <div className="space-y-4 pt-8">
@@ -262,19 +273,14 @@ export function WelcomeClient() {
 
           {isQuestion && !minor && (
             <div className="mt-2">
-              <p className="tag text-muted">
-                {STEPS[step].section} · {position} of {steps.length}
-              </p>
-              <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden>
-                <div className="h-full bg-accent motion-safe:transition-[width] motion-safe:duration-300" style={{ width: `${(position / steps.length) * 100}%` }} />
-              </div>
+              <RouteProgress step={step} answers={answers} position={position} total={steps.length} />
             </div>
           )}
 
           <div className="mt-6 flex flex-col items-center text-center">
-            <ViaAvatar mood={minor ? "idle" : mood} size={isQuestion ? 88 : 128} />
+            {minor ? <ViaStage step="body" mood="idle" nod={0} size={96} /> : <ViaStage step={step} mood={mood} nod={nod} size={isQuestion ? 96 : 144} />}
             {/* focused on each step so screen readers announce it; it is not a control, so no focus ring */}
-            <h1 ref={heading} tabIndex={-1} style={{ outline: "none" }} className="mt-4 text-2xl font-semibold">
+            <h1 key={title} ref={heading} tabIndex={-1} style={{ outline: "none" }} className="rise mt-5 text-balance text-2xl font-semibold">
               {title}
             </h1>
           </div>
@@ -288,8 +294,9 @@ export function WelcomeClient() {
             </div>
           ) : step === "hello" ? (
             <div className="mt-4 space-y-4">
-              <p className="text-center text-muted">I’m an AI guide, not a person or a doctor. I’ll ask about you, your training and your food, one question at a time. It takes a few minutes, and you can stop whenever you like.</p>
-              <p className="rounded-xl bg-surface-2 p-3.5 text-xs text-muted">
+              <p className="rise text-center text-muted" style={{ animationDelay: "250ms" }}>I’m an AI guide, not a person or a doctor. I’ll ask about you, your training and your food, one question at a time. It takes a few minutes, and you can stop whenever you like.</p>
+              <RouteAhead />
+              <p className="rise rounded-xl bg-surface-2 p-3.5 text-xs text-muted" style={{ animationDelay: "500ms" }}>
                 Your answers are saved to your account. When you chat with the Coach or Nutrition guide, your goal, sore areas and food answers go to the AI provider (age, sex, height and weight too if you ask about targets), and so does anything you type to me. You can delete your answers at any time.
               </p>
               <button type="button" onClick={() => void advance(answers)} disabled={busy} className={main}>
@@ -319,11 +326,11 @@ export function WelcomeClient() {
           ) : step === "done" ? (
             <div className="mt-4 space-y-4">
               <p className="text-center text-muted">Your answers are saved. Your workout plan is still the default one for now; a tailored plan is a later update.</p>
-              <Link href="/coach" className="block rounded-2xl bg-surface p-4">
+              <Link href="/coach" className="rise block rounded-2xl bg-surface p-4" style={{ animationDelay: "600ms" }}>
                 <span className="tag block text-accent">Meet the Coach</span>
                 <span className="mt-1 block text-sm">Ask about your plan, your progress and how to do an exercise.</span>
               </Link>
-              <Link href="/nutrition" className="block rounded-2xl bg-surface p-4">
+              <Link href="/nutrition" className="rise block rounded-2xl bg-surface p-4" style={{ animationDelay: "750ms" }}>
                 <span className="tag block text-accent">Meet the Nutrition guide</span>
                 <span className="mt-1 block text-sm">Ask about food values and your daily targets.</span>
               </Link>
@@ -339,16 +346,18 @@ export function WelcomeClient() {
               }}
               className="mt-5 flex flex-1 flex-col gap-4"
             >
-              <Question key={step} step={step} answers={answers} onChange={change} />
-              {problem && (
-                <p role="alert" className="text-sm text-danger">
-                  {problem}
-                </p>
-              )}
-              <details key={`why-${step}`} className="rounded-xl bg-surface-2 px-3.5 py-2.5 text-sm">
-                <summary className="cursor-pointer font-medium">Why I ask</summary>
-                <p className="mt-1.5 text-muted">{STEPS[step].why}</p>
-              </details>
+              <div key={step} className={`space-y-4 ${backwards ? "step-back" : "step-fwd"}`}>
+                <Question step={step} answers={answers} onChange={change} />
+                {problem && (
+                  <p role="alert" className="text-sm text-danger">
+                    {problem}
+                  </p>
+                )}
+                <details className="rounded-xl bg-surface-2 px-3.5 py-2.5 text-sm">
+                  <summary className="cursor-pointer font-medium">Why I ask</summary>
+                  <p className="mt-1.5 text-muted">{STEPS[step].why}</p>
+                </details>
+              </div>
               <div className="mt-auto space-y-2 pt-2">
                 <button type="submit" disabled={busy} className={main}>
                   {busy ? <InlineSpinner /> : "Continue"}
