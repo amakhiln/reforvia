@@ -8,16 +8,19 @@ import { toast } from "@yusufceng1z/ding-react";
 import { InlineSpinner, SetupNotice } from "@/components/AppShell";
 import { LogoMark } from "@/components/Logo";
 
+const LINK_ERRORS: Record<string, string> = {
+  confirmation: "That confirmation link didn’t work. Try signing in, or request a new one.",
+  reset: "That reset link didn’t work or has expired. Use “Forgot password?” to get a new one.",
+};
+
 function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(
-    params.get("error") === "confirmation" ? "That confirmation link didn’t work. Try signing in, or request a new one." : null,
-  );
+  const [error, setError] = useState<string | null>(LINK_ERRORS[params.get("error") ?? ""] ?? null);
   const [info, setInfo] = useState<string | null>(null);
   const [unconfirmed, setUnconfirmed] = useState<string | null>(null); // address still waiting for its confirmation
   const emailRedirectTo = () => `${window.location.origin}/auth/callback`;
@@ -29,7 +32,15 @@ function LoginForm() {
     const { error } = await getSupabase().auth.resend({ type: "signup", email: unconfirmed, options: { emailRedirectTo: emailRedirectTo() } });
     setBusy(false);
     if (error) return setError(error.message);
-    toast.success("Confirmation email sent again");
+    // worded so it stays true, and gives nothing away, for an address that is already confirmed
+    toast.success("If that address still needs confirming, a new link is on its way");
+  }
+
+  function show(next: "signin" | "signup" | "forgot") {
+    setMode(next);
+    setError(null);
+    setInfo(null);
+    setUnconfirmed(null);
   }
 
   async function submit(e: React.FormEvent) {
@@ -39,7 +50,12 @@ function LoginForm() {
     setInfo(null);
     try {
       const sb = getSupabase();
-      if (mode === "signin") {
+      if (mode === "forgot") {
+        const { error } = await sb.auth.resetPasswordForEmail(email);
+        if (error) throw error;
+        // the same answer whether or not the address has an account
+        setInfo(`If an account exists for ${email}, we’ve sent a link to set a new password. Check spam too.`);
+      } else if (mode === "signin") {
         const { error } = await sb.auth.signInWithPassword({ email, password });
         if (error?.code === "email_not_confirmed") setUnconfirmed(email);
         if (error) throw error;
@@ -56,9 +72,12 @@ function LoginForm() {
           router.replace("/");
           router.refresh();
         } else {
-          setInfo(`We sent a confirmation link to ${email}. Open it to finish creating your account. Check spam if it isn’t there.`);
+          // Supabase reports success, and sends nothing, for an address that already has an account
+          setInfo(
+            `If ${email} is new here, we’ve sent a confirmation link: open it to finish creating your account, and check spam too. Already have an account? Sign in, or use “Forgot password?”.`,
+          );
           setUnconfirmed(email);
-          toast.info("Check your email to confirm your account");
+          toast.info("Check your email");
           setMode("signin");
         }
       }
@@ -74,7 +93,9 @@ function LoginForm() {
       <div className="mb-8">
         <LogoMark size={56} className="mb-5" />
         <h1 className="text-3xl font-semibold uppercase tracking-wide">Reforvia</h1>
-        <p className="mt-2 text-muted">{mode === "signin" ? "Sign in to continue your training." : "Create your account."}</p>
+        <p className="mt-2 text-muted">
+          {mode === "signin" ? "Sign in to continue your training." : mode === "signup" ? "Create your account." : "We’ll email you a link to set a new password."}
+        </p>
       </div>
 
       {!isSupabaseConfigured && <SetupNotice />}
@@ -91,18 +112,25 @@ function LoginForm() {
             className="h-12 w-full rounded-xl border border-line bg-surface px-4 text-base"
           />
         </label>
-        <label className="block">
-          <span className="mb-1.5 block text-sm font-medium">Password</span>
-          <input
-            type="password"
-            required
-            minLength={8}
-            autoComplete={mode === "signin" ? "current-password" : "new-password"}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="h-12 w-full rounded-xl border border-line bg-surface px-4 text-base"
-          />
-        </label>
+        {mode !== "forgot" && (
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-medium">Password</span>
+            <input
+              type="password"
+              required
+              minLength={8}
+              autoComplete={mode === "signin" ? "current-password" : "new-password"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="h-12 w-full rounded-xl border border-line bg-surface px-4 text-base"
+            />
+          </label>
+        )}
+        {mode === "signin" && (
+          <button type="button" onClick={() => show("forgot")} className="-mt-2 block py-1 text-sm font-medium text-accent">
+            Forgot password?
+          </button>
+        )}
 
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         {info && <p role="status" className="text-sm text-accent">{info}</p>}
@@ -123,22 +151,16 @@ function LoginForm() {
             </>
           ) : mode === "signin" ? (
             "Sign in"
-          ) : (
+          ) : mode === "signup" ? (
             "Create account"
+          ) : (
+            "Send reset link"
           )}
         </button>
       </form>
 
-      <button
-        onClick={() => {
-          setMode(mode === "signin" ? "signup" : "signin");
-          setError(null);
-          setInfo(null);
-          setUnconfirmed(null);
-        }}
-        className="mt-6 text-center text-sm text-muted"
-      >
-        {mode === "signin" ? "New here? Create an account" : "Already have an account? Sign in"}
+      <button type="button" onClick={() => show(mode === "signin" ? "signup" : "signin")} className="mt-6 text-center text-sm text-muted">
+        {mode === "signin" ? "New here? Create an account" : mode === "signup" ? "Already have an account? Sign in" : "Back to sign in"}
       </button>
     </div>
   );
