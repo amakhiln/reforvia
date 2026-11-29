@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { CheckIcon } from "@/components/icons";
 import {
   ALLERGIES, CUISINES, DIETS, EQUIPMENT, EXPERIENCE, GOALS, HEALTH, INJURIES, MEALS, MINUTES, NAME_MAX, NOTE_MAX, SEXES, WEEKDAYS,
   healthFlags, reviewRows, toggleChoice, type Answers, type Option, type StepId,
@@ -23,7 +24,7 @@ export function Choices<T extends string | number>({
 }) {
   return (
     <div role="group" aria-label={label} className={`grid gap-2 ${columns}`}>
-      {options.map((o) => {
+      {options.map((o, i) => {
         const on = selected.includes(o.id);
         return (
           <button
@@ -31,9 +32,15 @@ export function Choices<T extends string | number>({
             type="button"
             onClick={() => onPick(o.id)}
             aria-pressed={on}
-            className={`min-h-12 rounded-xl border-2 px-3 py-2 text-sm font-semibold ${on ? "border-accent bg-accent-soft text-ink" : "border-transparent bg-surface text-ink"}`}
+            style={{ animationDelay: `${Math.min(i, 8) * 35}ms` }}
+            className={`choice-in relative min-h-12 rounded-xl border-2 px-3 py-2 text-sm font-semibold transition-[background-color,border-color,scale] duration-150 active:scale-95 ${on ? "border-accent bg-accent-soft text-ink" : "border-transparent bg-surface text-ink"}`}
           >
             {o.label}
+            {on && (
+              <span aria-hidden className="check-in absolute -right-1.5 -top-1.5 flex size-5 items-center justify-center rounded-full bg-accent text-accent-ink">
+                <CheckIcon className="size-3" />
+              </span>
+            )}
           </button>
         );
       })}

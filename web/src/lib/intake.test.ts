@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   eatingGoal, firstUnanswered, gate, healthFlags, isMinor, nextStep, nutritionRow, prevStep, resumeStep, reviewRows,
-  mergeProfile, savedStatus, stepError, toggleChoice, viaMood, visibleSteps, type Answers,
+  isSensitive, mergeProfile, routeStops, savedStatus, stepError, toggleChoice, viaMood, visibleSteps, type Answers,
 } from "./intake.ts";
 
 const YEAR = 2026;
@@ -12,11 +12,12 @@ const full: Answers = {
   diet: "vegetarian", allergies: ["none"], meals: 3, cuisine: "mixed",
 };
 
-test("questions come in order, and height and weight only after sex is answered", () => {
-  assert.deepEqual(visibleSteps({}), ["hello", "name", "birth_year", "goal", "health", "injuries", "sex", "experience", "days", "minutes", "equipment", "diet", "allergies", "meals", "cuisine", "review", "done"]);
-  assert.equal(nextStep("sex", {}), "experience");
+test("questions come in order, body details right after age, and height and weight only after sex is answered", () => {
+  assert.deepEqual(visibleSteps({}), ["hello", "name", "birth_year", "sex", "goal", "health", "injuries", "experience", "days", "minutes", "equipment", "diet", "allergies", "meals", "cuisine", "review", "done"]);
+  assert.equal(nextStep("birth_year", {}), "sex"); // age comes first: nothing about a minor is asked
+  assert.equal(nextStep("sex", {}), "goal");
   assert.equal(nextStep("sex", { sex: "male" }), "body");
-  assert.equal(prevStep("experience", { sex: "male" }), "body");
+  assert.equal(prevStep("goal", { sex: "male" }), "body");
   assert.equal(prevStep("hello", {}), "hello");
   assert.equal(nextStep("done", {}), "done");
 });
@@ -151,4 +152,17 @@ test("only a first-time user is ever 'in progress'; skipping or finishing sticks
   assert.equal(savedStatus(null, "later"), "skipped");
   assert.equal(savedStatus("completed", "later"), "completed");
   assert.equal(savedStatus("skipped", "finish"), "completed");
+});
+
+test("the route shows the four parts in order, with how far each has been walked", () => {
+  const at = (step: Parameters<typeof routeStops>[0]) => routeStops(step, { sex: "male" }).map((s) => `${s.section}:${s.done}/${s.total}`);
+  assert.deepEqual(at("name"), ["You:1/5", "Health:0/2", "Training:0/4", "Food:0/4"]);
+  assert.deepEqual(at("injuries"), ["You:5/5", "Health:2/2", "Training:0/4", "Food:0/4"]);
+  assert.deepEqual(at("review"), ["You:5/5", "Health:2/2", "Training:4/4", "Food:4/4"]);
+  assert.equal(routeStops("hello", {})[0].done, 0);
+});
+
+test("personal questions are marked, so Via holds still on them", () => {
+  for (const step of ["sex", "body", "health", "injuries"] as const) assert.equal(isSensitive(step), true, step);
+  for (const step of ["name", "goal", "days", "cuisine"] as const) assert.equal(isSensitive(step), false, step);
 });

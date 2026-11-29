@@ -15,8 +15,8 @@ export function Review({ answers, onEdit, onChange, onDelete, busy }: {
   return (
     <div className="space-y-4">
       <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface">
-        {reviewRows(answers).map((r) => (
-          <li key={r.step}>
+        {reviewRows(answers).map((r, i) => (
+          <li key={r.step} className="rise" style={{ animationDelay: `${Math.min(i, 10) * 35}ms` }}>
             <button type="button" onClick={() => onEdit(r.step)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left">
               <span className="min-w-0">
                 <span className="tag block text-muted">{r.label}</span>

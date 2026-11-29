@@ -78,11 +78,11 @@ export const STEPS: Record<StepId, { section: string; title: string; why: string
   hello: { section: "", title: "Hi, I’m Via", why: "" },
   name: { section: "You", title: "What should I call you?", why: "Only so we can greet you by name. Leave it empty if you like." },
   birth_year: { section: "You", title: "What year were you born?", why: "Setup is for adults, and age is part of the calorie estimate." },
+  sex: { section: "You", title: "Your sex", why: "Used only in the equation that estimates calories. You can skip it, and you won’t get calorie targets." },
+  body: { section: "You", title: "Height and weight", why: "Used to estimate your daily calories and protein. You can skip this, and you won’t get calorie targets." },
   goal: { section: "You", title: "What’s your main goal?", why: "It shapes your training and your eating targets." },
   health: { section: "Health", title: "A quick health check", why: "So the app knows when to point you to a doctor first. Only the result is saved, not which line you answered yes to." },
   injuries: { section: "Health", title: "Any painful or injured areas?", why: "So exercises that load a sore area can be avoided." },
-  sex: { section: "You", title: "Your sex", why: "Used only in the equation that estimates calories. You can skip it, and you won’t get calorie targets." },
-  body: { section: "You", title: "Height and weight", why: "Used to estimate your daily calories and protein. You can skip this, and you won’t get calorie targets." },
   experience: { section: "Training", title: "How long have you been training?", why: "Newer lifters do better with simpler sessions." },
   days: { section: "Training", title: "Which days can you train?", why: "A plan only works if it fits your week. Pick two to six." },
   minutes: { section: "Training", title: "How long is a session?", why: "It decides how many exercises fit." },
@@ -97,6 +97,8 @@ export const STEPS: Record<StepId, { section: string; title: string; why: string
 
 const ORDER = Object.keys(STEPS) as StepId[];
 const SENSITIVE: StepId[] = ["health", "injuries", "sex", "body"];
+
+export const isSensitive = (step: StepId) => SENSITIVE.includes(step);
 
 export const visibleSteps = (a: Answers): StepId[] => ORDER.filter((s) => s !== "body" || Boolean(a.sex));
 
@@ -256,7 +258,7 @@ export type Mood = "idle" | "happy" | "unsure" | "thinking";
 
 /** Via's face. It never changes on personal questions, so it cannot seem to judge an answer. */
 export function viaMood(step: StepId, s: { busy: boolean; invalid: boolean; newSection: boolean }): Mood {
-  if (SENSITIVE.includes(step)) return "idle";
+  if (isSensitive(step)) return "idle";
   if (s.busy) return "thinking";
   if (s.invalid) return "unsure";
   return s.newSection ? "happy" : "idle";
@@ -288,4 +290,14 @@ export function mergeProfile(a: Answers, profile: SavedProfile | null, completed
 export function savedStatus(current: IntakeStatus | null, action: "continue" | "later" | "finish"): IntakeStatus {
   if (action === "finish" || current === "completed") return "completed";
   return action === "later" ? "skipped" : (current ?? "in_progress");
+}
+
+/** The four parts of setup as stops on a route: how many questions each has, and how many have been reached. */
+export function routeStops(step: StepId, a: Answers): { section: string; done: number; total: number }[] {
+  const steps = visibleSteps(a);
+  const at = steps.indexOf(step);
+  return ["You", "Health", "Training", "Food"].map((section) => {
+    const own = steps.filter((s) => STEPS[s].section === section);
+    return { section, done: own.filter((s) => steps.indexOf(s) <= at).length, total: own.length };
+  });
 }
