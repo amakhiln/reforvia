@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { EmptyState } from "@/components/via/EmptyState";
 import { AppShell, ErrorNotice, Spinner } from "@/components/AppShell";
 import { BarChart, ChartCard } from "@/components/charts";
 import { ChevronIcon } from "@/components/icons";
@@ -75,10 +76,7 @@ export default function ProgressPage() {
       {!error && !weeks && <Spinner />}
 
       {weeks && !hasData && (
-        <div className="rounded-2xl border border-line bg-surface p-6 text-sm">
-          <p className="font-semibold">Nothing to chart yet</p>
-          <p className="mt-1 text-muted">Log your first session and your volume and personal bests will appear here.</p>
-        </div>
+        <EmptyState moment="emptyProgress" title="Nothing to chart yet" text="Log your first session and your volume and personal bests will appear here." />
       )}
 
       {weeks && hasData && current && (

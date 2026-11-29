@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "@yusufceng1z/ding-react";
+import { EmptyState } from "@/components/via/EmptyState";
 import { AppShell, ErrorNotice, InlineSpinner, Spinner } from "@/components/AppShell";
 import { RichText } from "@/components/RichText";
 import { WeekReview } from "@/components/WeekReview";
+import { ViaPeek } from "@/components/via/ViaPeek";
 import { BellIcon } from "@/components/icons";
 import { COACH_URL, CoachHttpError, generateSummary } from "@/lib/coach";
 import { formatShortDate } from "@/lib/dates";
@@ -142,11 +144,11 @@ export default function SummariesPage() {
       {items === null && !error && <Spinner />}
 
       {items && items.length === 0 && (
-        <div className="rounded-2xl border border-line bg-surface p-5 text-sm">
-          <p className="font-semibold">No reviews yet</p>
-          <p className="mt-1 text-muted">
-            Your first review appears after a full week of logging. Once you’ve trained, you can also create last week’s review now.
-          </p>
+        <EmptyState
+          moment="emptyReviews"
+          title="No reviews yet"
+          text="Your first review appears after a full week of logging. Once you’ve trained, you can also create last week’s review now."
+        >
           {COACH_URL && (
             <button
               onClick={() => void generate()}
@@ -162,8 +164,10 @@ export default function SummariesPage() {
               )}
             </button>
           )}
-        </div>
+        </EmptyState>
       )}
+
+      {items?.[0] && !items[0].read_at && <ViaPeek moment="review" face="happy" pose="open" size={56} className="mb-4" />}
 
       <div className="space-y-3">
         {items?.map((s, i) => <Summary key={s.id} s={s} open={i === 0} latest={i === 0} />)}

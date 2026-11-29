@@ -9,6 +9,7 @@ import { toast } from "@yusufceng1z/ding-react";
 import { CoachCardView } from "@/components/CoachCards";
 import { ProposalCard } from "@/components/ProposalCard";
 import { SuggestionChips } from "@/components/SuggestionChips";
+import { ViaPeek } from "@/components/via/ViaPeek";
 import { RichText } from "@/components/RichText";
 import { groupSteps, type Step } from "@/lib/steps";
 import { COACH_URL, CoachHttpError, decideProposal, pingCoach, streamCoach, type CoachCard, type CoachProposal } from "@/lib/coach";
@@ -43,6 +44,7 @@ export function ChatScreen({ agent, title, subtitle, heading, intro, starters, p
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [service, setService] = useState<"checking" | "waking" | "ready" | "down">("checking");
+  const [woke, setWoke] = useState(false); // shown briefly after a wait, then Via leaves the chat to the coach
   const [error, setError] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
@@ -98,13 +100,24 @@ export function ChatScreen({ agent, title, subtitle, heading, intro, starters, p
   useEffect(() => {
     if (!COACH_URL) return;
     const ctrl = new AbortController();
-    const slow = setTimeout(() => setService((s) => (s === "checking" ? "waking" : s)), 2500);
+    let waited = false;
+    let leave: ReturnType<typeof setTimeout> | undefined;
+    const slow = setTimeout(() => {
+      waited = true;
+      setService((s) => (s === "checking" ? "waking" : s));
+    }, 2500);
     void pingCoach(ctrl.signal).then((ok) => {
       clearTimeout(slow);
-      if (!ctrl.signal.aborted) setService(ok ? "ready" : "down");
+      if (ctrl.signal.aborted) return;
+      setService(ok ? "ready" : "down");
+      if (ok && waited) {
+        setWoke(true);
+        leave = setTimeout(() => setWoke(false), 4000);
+      }
     });
     return () => {
       clearTimeout(slow);
+      clearTimeout(leave);
       ctrl.abort();
     };
   }, []);
@@ -305,10 +318,14 @@ export function ChatScreen({ agent, title, subtitle, heading, intro, starters, p
       )}
 
       {COACH_URL && service === "waking" && (
-        <p role="status" className="mb-4 rounded-xl bg-surface-2 px-3.5 py-2.5 text-xs text-muted">
-          Waking the coach… the first reply can take up to a minute while the free server starts.
-        </p>
+        <div className="mb-4 flex items-center gap-3 rounded-xl bg-surface-2 px-3.5 py-2.5">
+          <ViaPeek face="sleepy" size={36} line="" />
+          <p role="status" className="text-xs text-muted">
+            Waking the coach… the first reply can take up to a minute while the free server starts.
+          </p>
+        </div>
       )}
+      {woke && <ViaPeek moment="awake" face="happy" size={44} className="mb-4" />}
       {COACH_URL && service === "down" && (
         <p role="status" className="mb-4 rounded-xl bg-surface-2 px-3.5 py-2.5 text-xs text-muted">
           The coach server isn’t answering yet. You can still send a message and it will keep trying.
@@ -394,7 +411,7 @@ export function ChatScreen({ agent, title, subtitle, heading, intro, starters, p
 
       {error && (
         <div className="mt-4">
-          <ErrorNotice message={error} />
+          <ErrorNotice message={error} via={false} />
         </div>
       )}
       <div ref={endRef} className="h-44" /> {/* clears the fixed message box and the tab bar */}

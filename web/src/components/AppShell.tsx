@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChartIcon, ChatIcon, ChevronIcon, ClockIcon, HomeIcon } from "./icons";
+import { useViaMode } from "./via/useViaMode";
+import { ViaPeek, useViaLine } from "./via/ViaPeek";
 
 const TABS = [
   { href: "/", label: "Today", Icon: HomeIcon },
@@ -103,10 +105,14 @@ export function Spinner({ label = "Loading" }: { label?: string }) {
   );
 }
 
-export function ErrorNotice({ message, onRetry }: { message: string; onRetry?: () => void }) {
+/** `via={false}` where Via must not speak, such as inside a chat with another agent. */
+export function ErrorNotice({ message, onRetry, via = true }: { message: string; onRetry?: () => void; via?: boolean }) {
+  const mode = useViaMode();
+  const line = useViaLine(via ? "error" : undefined);
   return (
     <div role="alert" className="rounded-2xl border border-danger/40 bg-surface p-5 text-sm">
-      <p className="font-semibold text-danger">Something went wrong</p>
+      {via && <ViaPeek size={44} className="mb-2" />}
+      <p className="font-semibold text-danger">{via && mode === "full" ? line : "Something went wrong"}</p>
       <p className="mt-1 break-words text-muted">{message}</p>
       {onRetry && (
         <button onClick={onRetry} className="mt-3 rounded-lg bg-surface-2 px-3 py-2 text-sm font-medium">

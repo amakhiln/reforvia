@@ -324,7 +324,7 @@ export function WelcomeClient() {
       {!isSupabaseConfigured && <SetupNotice />}
       {loadError && (
         <div className="space-y-4 pt-8">
-          <ErrorNotice message={`Setup isn’t available right now: ${loadError}`} />
+          <ErrorNotice message={`Setup isn’t available right now: ${loadError}`} via={false} />
           <Link href="/" className="tag block text-center text-accent">
             Go to Today
           </Link>
