@@ -100,7 +100,7 @@ export async function pingCoach(signal?: AbortSignal): Promise<boolean> {
 }
 
 /** Sends a message and yields server-sent events as they arrive. */
-export async function* streamCoach(message: string, signal?: AbortSignal, agent: "coach" | "nutrition" = "coach"): AsyncGenerator<CoachEvent> {
+export async function* streamCoach(message: string, signal?: AbortSignal, agent: "coach" | "nutrition" | "via" = "coach"): AsyncGenerator<CoachEvent> {
   const { data } = await getSupabase().auth.getSession();
   const token = data.session?.access_token;
   if (!token) throw new CoachHttpError("You’re signed out. Please sign in again.", 401);

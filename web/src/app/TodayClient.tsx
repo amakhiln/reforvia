@@ -10,9 +10,11 @@ import { ResetWeek } from "@/components/ResetWeek";
 import { SkipControl } from "@/components/SkipControl";
 import { dateInWeek, skipFor, type Skip } from "@/lib/skips";
 import { ChevronIcon } from "@/components/icons";
+import { ViaAvatar } from "@/components/ViaAvatar";
 import { DAY_NAMES, formatLongDate, isoWeekday, localISO, startOfWeekISO } from "@/lib/dates";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getSupabase } from "@/lib/supabase/client";
+import { gate, type IntakeStatus } from "@/lib/intake";
 import { weekProgress } from "@/lib/weekProgress";
 import { startWorkout } from "@/lib/workouts";
 import { prefetchBundle, primeBundle } from "@/lib/workoutBundle";
@@ -25,6 +27,7 @@ export function TodayClient() {
   const [workouts, setWorkouts] = useState<Workout[]>([]);
   const [skips, setSkips] = useState<Skip[] | null>(null); // null until loaded, or if the database has no skip table yet
   const [error, setError] = useState<string | null>(null);
+  const [setup, setSetup] = useState<{ show: "card" | "none"; done: boolean }>({ show: "none", done: false });
   // Next keeps this view alive when you open a workout, so "busy" must come from live state that ends by itself:
   // `starting` while the workout is created, `navigating` until the next screen has rendered.
   const [starting, setStarting] = useState<string | null>(null);
@@ -37,6 +40,12 @@ export function TodayClient() {
   const load = useCallback(async () => {
     try {
       const sb = getSupabase();
+      // First-time users go to Via before anything else. A failed read (or no table yet) changes nothing.
+      const intake = await sb.from("intake_profile").select("status").maybeSingle();
+      const row = intake.data as { status: IntakeStatus } | null;
+      const next = gate(row, Boolean(intake.error));
+      if (next === "welcome") return router.replace("/welcome");
+      setSetup({ show: next, done: row?.status === "completed" });
       const { data: programId, error: pErr } = await sb.rpc("ensure_my_program");
       if (pErr) throw pErr;
       if (!programId) throw new Error("No default program found. Run the seed migration (0002) in Supabase first.");
@@ -126,9 +135,16 @@ export function TodayClient() {
       title="Today"
       subtitle={formatLongDate(localISO())}
       action={
-        <button onClick={signOut} className="rounded-lg px-2 py-1.5 text-sm text-muted">
-          Sign out
-        </button>
+        <div className="flex items-center">
+          {setup.done && (
+            <Link href="/welcome" className="rounded-lg px-2 py-1.5 text-sm text-muted">
+              My details
+            </Link>
+          )}
+          <button onClick={signOut} className="rounded-lg px-2 py-1.5 text-sm text-muted">
+            Sign out
+          </button>
+        </div>
       }
     >
       {!isSupabaseConfigured && <SetupNotice />}
@@ -137,6 +153,16 @@ export function TodayClient() {
 
       {sessions && (
         <div className="space-y-8">
+          {setup.show === "card" && (
+            <Link href="/welcome" className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4">
+              <ViaAvatar size={48} />
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">Finish setting up with Via</span>
+                <span className="mt-0.5 block text-sm text-muted">A few questions about you, your training and your food.</span>
+              </span>
+              <ChevronIcon className="-rotate-90 size-4 shrink-0 text-muted" />
+            </Link>
+          )}
           <section aria-label="Week progress" className="rounded-3xl border border-line bg-surface py-6">
             <Dial done={progress.done} total={progress.total} label="Sessions this week" />
           </section>

@@ -31,7 +31,7 @@ def test_the_two_agents_have_their_own_tools_and_prompts():
     assert nutrition_only <= {t.name for t in NUTRITION.tools} and not nutrition_only & {t.name for t in COACH.tools}
     assert "propose_plan_change" in {t.name for t in COACH.tools} and "propose_plan_change" not in {t.name for t in NUTRITION.tools}
     assert "get_weekly_volume" in {t.name for t in NUTRITION.tools}  # training load is shared
-    assert set(AGENTS) == {"coach", "nutrition"} and NUTRITION.summary is False and COACH.summary is True
+    assert set(AGENTS) == {"coach", "nutrition", "via"} and NUTRITION.summary is False and COACH.summary is True
 
 
 def test_the_nutrition_prompt_carries_the_safety_rails():
