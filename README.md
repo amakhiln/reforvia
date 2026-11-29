@@ -19,6 +19,7 @@ Mobile-first workout tracker, Reforvia (Next.js PWA + Supabase). Phases 1–4: p
    - **Authentication → URL Configuration**: set **Site URL** to the live web address (`https://your-app.example`, not localhost). Under **Redirect URLs** add `https://your-app.example/auth/callback` and `http://localhost:3000/auth/callback`.
    - **Authentication → Emails → SMTP Settings**: add your own SMTP provider. Supabase's built-in sender only delivers to your project's team members, allows very few emails an hour, and on new free projects does not let you edit templates.
    - **Authentication → Emails → Templates → Confirm signup**: subject `Confirm your email for Reforvia`, body from `supabase/templates/confirm-signup.html`. Its link always points at the Site URL.
+   - **Authentication → Emails → Templates → Reset password**: subject `Reset your Reforvia password`, body from `supabase/templates/reset-password.html`. "Forgot password?" in the app relies on this template.
 4. **Project Settings → API**: copy the Project URL and the publishable (or anon) key.
    Never use the `service_role` / secret key in this app.
 
