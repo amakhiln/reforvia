@@ -11,6 +11,7 @@ FLOOR_KCAL = {"female": 1200, "male": 1500}
 MAX_LOSS_PCT_PER_WEEK = 0.5   # of body weight
 MAX_GAIN_PCT_PER_WEEK = 0.25
 KCAL_PER_KG = 7700
+PLANNED_DAYS_WINDOW = 21  # days after a huddle plan starts during which its training days set activity
 
 
 def age_in(profile: dict[str, Any], today: date) -> int:
@@ -33,7 +34,10 @@ def sessions_per_week(weeks: list[dict[str, Any]]) -> float:
     return sum(w["sessions"] for w in done) / len(done) if done else 0.0
 
 
-def targets(profile: dict[str, Any] | None, weekly: list[dict[str, Any]], today: date) -> dict[str, Any]:
+def targets(
+    profile: dict[str, Any] | None, weekly: list[dict[str, Any]], today: date, plan: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """plan is {"started": date, "days": n} for a plan the huddle made, or None."""
     """{"ok": True, ...numbers and the method...} or {"ok": False, "reason": ..., "message": ...} when no target should be given."""
     if not profile:
         return {"ok": False, "reason": "no_profile", "message": "The user has not set up their nutrition profile yet. Ask them to open it from the Nutrition screen."}
@@ -45,7 +49,10 @@ def targets(profile: dict[str, Any] | None, weekly: list[dict[str, Any]], today:
 
     w, h, sex = float(profile["weight_kg"]), float(profile["height_cm"]), profile["sex"]
     bmr = 10 * w + 6.25 * h - 5 * age + (5 if sex == "male" else -161)
-    spw = sessions_per_week(weekly)
+    logged = sessions_per_week(weekly)
+    # a new plan has nothing logged against it yet, so for a few weeks its planned days stand in
+    planned = plan["days"] if plan and (today - plan["started"]).days < PLANNED_DAYS_WINDOW else None
+    spw = logged if planned is None else planned
     factor = activity_factor(spw)
     tdee = bmr * factor
     goal = profile["goal"]
@@ -76,11 +83,13 @@ def targets(profile: dict[str, Any] | None, weekly: list[dict[str, Any]], today:
         "method": {
             "bmr_kcal": round(bmr),
             "activity_factor": factor,
-            "sessions_per_week_logged": round(spw, 1),
+            "sessions_per_week_logged": round(logged, 1),
+            **({} if planned is None else {"sessions_per_week_planned": planned}),
             "maintenance_kcal": round(tdee),
             "inputs": {"age": age, "sex": sex, "height_cm": h, "weight_kg": w},
-            "note": "Estimate for a healthy adult (Mifflin-St Jeor with an activity factor from logged sessions). Real needs vary by 10 to 15 percent. "
+            "note": f"Estimate for a healthy adult (Mifflin-St Jeor with an activity factor from {'logged' if planned is None else 'planned'} sessions). Real needs vary by 10 to 15 percent. "
             + ("No training was logged, so activity was assumed low. " if spw == 0 else "")
+            + ("The plan is new, so activity was estimated from its planned days. " if planned is not None else "")
             + ("The calorie floor applied, so the loss is slower than the goal would otherwise give. " if floor_applied else ""),
         },
     }

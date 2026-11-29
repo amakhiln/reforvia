@@ -80,6 +80,7 @@ export function ChatScreen({ agent, title, subtitle, heading, intro, starters, p
       .from("agent_proposals")
       .select("id,kind,summary,preview,expires_at,status,view:payload->view")
       .eq("status", "pending")
+      .neq("kind", "new_plan") // a huddle's plan is answered on the huddle screen
       .gt("expires_at", new Date().toISOString())
       .order("created_at", { ascending: true })
       .then(({ data }: { data: CoachProposal[] | null }) => {

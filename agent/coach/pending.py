@@ -13,9 +13,9 @@ from .supa import SupabaseError, UserSupabase
 log = logging.getLogger("coach.pending")
 
 
-def _pending_query(select: str) -> dict[str, str]:
+def _pending_query(select: str, kind: str = "plan_change") -> dict[str, str]:
     now = datetime.now(timezone.utc).isoformat()
-    return {"select": select, "kind": "eq.plan_change", "status": "eq.pending", "expires_at": f"gt.{now}", "order": "created_at.desc"}
+    return {"select": select, "kind": f"eq.{kind}", "status": "eq.pending", "expires_at": f"gt.{now}", "order": "created_at.desc"}
 
 
 async def load_pending(sb: UserSupabase) -> dict[str, Any] | None:
@@ -42,11 +42,11 @@ def pending_block(pending: dict[str, Any] | None) -> str:
     )
 
 
-async def supersede(sb: UserSupabase, keep_id: str) -> list[str]:
-    """Rejects every other unanswered plan change, so only the newest card can be approved. Returns the ids it retired."""
+async def supersede(sb: UserSupabase, keep_id: str, kind: str = "plan_change") -> list[str]:
+    """Rejects every other unanswered proposal of this kind, so only the newest card can be approved. Returns the ids it retired."""
     retired: list[str] = []
     try:
-        rows = await sb.select("agent_proposals", {**_pending_query("id"), "id": f"neq.{keep_id}", "limit": "10"})
+        rows = await sb.select("agent_proposals", {**_pending_query("id", kind), "id": f"neq.{keep_id}", "limit": "10"})
         for row in rows:
             if row["id"] == keep_id:
                 continue
@@ -54,5 +54,5 @@ async def supersede(sb: UserSupabase, keep_id: str) -> list[str]:
             if result and result.get("status") == "rejected":
                 retired.append(row["id"])
     except SupabaseError as exc:
-        log.warning("could not retire an older plan change: %s", exc)
+        log.warning("could not retire an older %s: %s", kind, exc)
     return retired

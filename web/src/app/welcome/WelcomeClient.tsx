@@ -13,6 +13,7 @@ import { RouteAhead, RouteProgress } from "@/components/intake/Route";
 import { useViaTalk, type Line } from "@/components/intake/useViaTalk";
 import { ViaStage } from "@/components/intake/ViaStage";
 import { COACH_URL, pingCoach } from "@/lib/coach";
+import { canHuddle, planAnswersChanged } from "@/lib/huddle";
 import {
   AUTO_ADVANCE, STEPS, afterEdit, cleanAnswers, firstUnanswered, isMinor, isSensitive, looksHidden, mergeProfile, nextStep, nutritionRow, pastSteps, resumeStep,
   savedStatus, stepError, suggestion, valueOf, viaMood, visibleSteps,
@@ -143,6 +144,11 @@ export function WelcomeClient() {
   async function save(next: { status: IntakeStatus; step: StepId; answers: Answers }) {
     if (!userId.current) throw new Error("You’re signed out. Please sign in again.");
     const at = new Date().toISOString();
+    // A plan waiting for approval was built from the old answers, so it goes first: if this fails, nothing is saved.
+    if (planAnswersChanged(saved.current, next.answers)) {
+      const retired = await getSupabase().from("agent_proposals").update({ status: "rejected", decided_at: at }).eq("kind", "new_plan").eq("status", "pending");
+      if (retired.error) throw retired.error;
+    }
     const { error } = await getSupabase()
       .from("intake_profile")
       .upsert({ user_id: userId.current, ...next, updated_at: at, ...(next.status === "completed" ? { completed_at: at } : {}) }, { onConflict: "user_id" });
@@ -427,7 +433,16 @@ export function WelcomeClient() {
                     </div>
                   ) : step === "done" ? (
                     <div className="space-y-3 pt-1">
-                      <ViaBubble>Your answers are saved. Your workout plan is still the default one for now; a tailored plan is a later update.</ViaBubble>
+                      {canHuddle({ status: "completed", step: "done", answers }) === "ok" ? (
+                        <>
+                          <ViaBubble>Your answers are saved. Next, the Coach and the Nutrition guide can build your plan with you.</ViaBubble>
+                          <Link href="/huddle" className={main}>
+                            Build my plan
+                          </Link>
+                        </>
+                      ) : (
+                        <ViaBubble>Your answers are saved. Please check with a doctor before training. You can still log workouts here.</ViaBubble>
+                      )}
                       <Link href="/coach" className="rise block rounded-2xl bg-surface p-4" style={{ animationDelay: "600ms" }}>
                         <span className="tag block text-accent">Meet the Coach</span>
                         <span className="mt-1 block text-sm">Ask about your plan, your progress and how to do an exercise.</span>
@@ -436,7 +451,7 @@ export function WelcomeClient() {
                         <span className="tag block text-accent">Meet the Nutrition guide</span>
                         <span className="mt-1 block text-sm">Ask about food values and your daily targets.</span>
                       </Link>
-                      <Link href="/" className={main}>
+                      <Link href="/" className="tag block py-3 text-center text-accent">
                         Go to Today
                       </Link>
                     </div>

@@ -145,3 +145,14 @@ async def test_chat_streams_a_plan_change_as_a_proposal_event():
     events = [json.loads(line[6:]) for line in r.text.split("\n\n") if line.startswith("data: ")]
     (event,) = [e for e in events if e["type"] == "CUSTOM" and e["name"] == "proposal"]
     assert event["value"]["kind"] == "plan_change" and event["value"]["summary"] == "Add Hip thrust to Thursday"
+
+
+def asked_for_plan(fake):
+    return next(r for r in fake.requests if r.url.path.endswith("/program_sessions")).url.params
+
+
+async def test_a_change_only_looks_at_the_active_plan():
+    sb, fake = sb_with_plan()
+    await build_plan_change(sb, [PlanChange(op="add", session="Thursday", exercise="hip thrust")])
+    asked = asked_for_plan(fake)
+    assert asked["programs.is_active"] == "eq.true" and "programs!inner(is_active)" in asked["select"]

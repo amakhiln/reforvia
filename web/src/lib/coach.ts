@@ -18,14 +18,18 @@ export type DayPreview = {
   rows: { name: string; detail: string; status: "same" | "added" | "replaced" | "changed"; was?: string }[];
 };
 
+/** The daily targets shown with a huddle's plan, worked out by code. */
+export type PlanTargets = { calories: number; protein_g: number; fat_g: number; carbs_g: number };
+
 /** A change the Coach has asked to make. Nothing happens until the user approves it on the card. */
 export type CoachProposal = {
   id: string;
-  kind: "plan_change" | "memory";
+  kind: "plan_change" | "memory" | "new_plan"; // new_plan comes from the plan huddle
   summary: string;
   preview: string[];
   expires_at: string;
-  view?: DayPreview[] | null; // plan changes only
+  view?: DayPreview[] | null; // plan changes and new plans
+  targets?: PlanTargets | null; // new plans only
   replaces?: string[]; // ids of older cards this one supersedes
   status: ProposalStatus;
 };
@@ -38,6 +42,8 @@ export type CoachEvent =
   | { type: "proposal"; proposal: CoachProposal }
   | { type: "answer"; field: string; value: unknown } // a setup answer Via heard, to be confirmed
   | { type: "health" } // Via asks for the health check again
+  | { type: "line"; who: "via" | "coach" | "nutrition"; text: string } // one huddle speaker
+  | { type: "thinking"; who: "via" | "coach" | "nutrition" }
   | { type: "token"; text: string }
   | { type: "error"; message: string }
   | { type: "done" };
@@ -71,6 +77,8 @@ function fromAgUi(e: Record<string, unknown>): CoachEvent | null {
       if (e.name === "card") return { type: "card", card: e.value as CoachCard };
       if (e.name === "answer" && e.value && typeof e.value === "object") return { type: "answer", ...(e.value as { field: string; value: unknown }) };
       if (e.name === "health") return { type: "health" };
+      if ((e.name === "line" || e.name === "thinking") && e.value && typeof e.value === "object")
+        return { type: e.name, ...(e.value as { who: "via" | "coach" | "nutrition"; text: string }) };
       if (e.name === "suggestions" && Array.isArray(e.value)) return { type: "suggestions", items: e.value.filter((x): x is string => typeof x === "string") };
       if (e.name === "proposal" && e.value && typeof e.value === "object") return { type: "proposal", proposal: { ...(e.value as Omit<CoachProposal, "status">), status: "pending" } };
       return null;
@@ -105,16 +113,16 @@ export async function pingCoach(signal?: AbortSignal): Promise<boolean> {
   }
 }
 
-/** Sends a message and yields server-sent events as they arrive. */
-export async function* streamCoach(message: string, signal?: AbortSignal, agent: "coach" | "nutrition" | "via" = "coach"): AsyncGenerator<CoachEvent> {
+/** Posts to the service as the signed-in user and yields server-sent events as they arrive. */
+export async function* streamService(path: string, payload: object, signal?: AbortSignal): AsyncGenerator<CoachEvent> {
   const { data } = await getSupabase().auth.getSession();
   const token = data.session?.access_token;
   if (!token) throw new CoachHttpError("You’re signed out. Please sign in again.", 401);
 
-  const res = await fetch(`${COACH_URL}/chat`, {
+  const res = await fetch(`${COACH_URL}${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ message, agent, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+    body: JSON.stringify({ ...payload, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }),
     signal,
   });
 
@@ -150,6 +158,9 @@ export async function* streamCoach(message: string, signal?: AbortSignal, agent:
     }
   }
 }
+
+export const streamCoach = (message: string, signal?: AbortSignal, agent: "coach" | "nutrition" | "via" = "coach") =>
+  streamService("/chat", { message, agent }, signal);
 
 export type GenerateStatus = "created" | "exists" | "idle";
 

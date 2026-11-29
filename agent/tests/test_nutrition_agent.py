@@ -61,6 +61,25 @@ async def test_targets_tool_gives_no_numbers_without_a_profile_or_for_a_minor_or
         assert out["ok"] is False and out["reason"] == reason and "calories" not in out
 
 
+async def test_tool_uses_the_active_huddle_plan():
+    from datetime import datetime, timezone
+
+    program = {"created_at": datetime.now(timezone.utc).isoformat(), "program_sessions": [{"is_optional": False, "kind": "strength"}] * 4
+               + [{"is_optional": True, "kind": "strength"}, {"is_optional": False, "kind": "cardio"}]}
+    c, fake = cfg({"nutrition_profile": [PROFILE], "rpc/weekly_summary": [], "programs": [program]})
+    out = json.loads(await get_nutrition_targets.ainvoke({}, config=c))
+    assert out["method"]["activity_factor"] == 1.55 and out["method"]["sessions_per_week_planned"] == 4
+    asked = next(r for r in fake.requests if r.url.path.endswith("/programs")).url.params
+    assert asked["source"] == "eq.huddle" and asked["is_active"] == "eq.true"
+
+    def down(_):
+        raise httpx.ConnectError("no column yet")
+
+    c, _ = cfg({"nutrition_profile": [PROFILE], "rpc/weekly_summary": [], "programs": down})
+    out = json.loads(await get_nutrition_targets.ainvoke({}, config=c))
+    assert out["ok"] and out["method"]["activity_factor"] == 1.2
+
+
 async def test_food_search_trims_fields_and_handles_no_match():
     c, fake = cfg({"rpc/search_foods": [{**ATTA, "scientific_name": "x", "local_names": "long list", "tags": ["veg"], "source_note": "n"}]})
     out = json.loads(await search_foods.ainvoke({"query": "atta", "limit": 50}, config=c))

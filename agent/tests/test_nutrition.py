@@ -62,3 +62,16 @@ def test_no_numbers_for_missing_profiles_minors_or_people_who_should_see_a_profe
 def test_activity_comes_from_logged_sessions_and_ignores_the_unfinished_week():
     assert sessions_per_week(WEEKS) == 4 and sessions_per_week([{"sessions": 3}]) == 0.0 and sessions_per_week([]) == 0.0
     assert [activity_factor(x) for x in (0, 1, 2.9, 3, 4.9, 5, 7)] == [1.2, 1.375, 1.375, 1.55, 1.55, 1.725, 1.725]
+
+
+def test_planned_days_count_in_the_first_three_weeks():
+    t = targets(MAN, [], date(2026, 12, 1), {"started": date(2026, 11, 29), "days": 4})
+    assert t["method"]["activity_factor"] == 1.55 and t["method"]["sessions_per_week_planned"] == 4
+    assert "planned" in t["method"]["note"] and "No training was logged" not in t["method"]["note"]
+
+
+def test_logged_sessions_count_after_21_days():
+    last = targets(MAN, [], date(2026, 12, 19), {"started": date(2026, 11, 29), "days": 4})  # day 20
+    after = targets(MAN, [], date(2026, 12, 20), {"started": date(2026, 11, 29), "days": 4})  # day 21
+    assert last["method"]["activity_factor"] == 1.55
+    assert after["method"]["activity_factor"] == 1.2 and "sessions_per_week_planned" not in after["method"]
