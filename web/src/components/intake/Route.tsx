@@ -45,7 +45,7 @@ export function RouteAhead() {
     <svg viewBox="0 0 320 78" className="mx-auto w-full max-w-sm" role="img" aria-label="Five parts: you, health, goal, training and food">
       <path pathLength={1} d="M28 44 C52 44 70 18 94 18 S136 46 160 46 S202 20 226 20 S268 44 292 44" fill="none" strokeWidth="3" strokeLinecap="round" className="route-draw stroke-accent" />
       {STOPS.map((s, i) => (
-        <g key={s.label} className="route-stop" style={{ animationDelay: `${700 + i * 260}ms`, transformOrigin: `${s.x}px ${s.y}px` }}>
+        <g key={s.label} className="route-stop" style={{ animationDelay: `${450 + i * 140}ms`, transformOrigin: `${s.x}px ${s.y}px` }}>
           <circle cx={s.x} cy={s.y} r="8" strokeWidth="3" className="fill-bg stroke-accent" />
           <circle cx={s.x} cy={s.y} r="2.5" className="fill-accent" />
           <text x={s.x} y={s.y + 26} textAnchor="middle" className="fill-muted text-[11px] font-semibold">

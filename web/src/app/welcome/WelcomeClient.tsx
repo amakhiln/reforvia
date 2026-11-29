@@ -4,16 +4,18 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "@yusufceng1z/ding-react";
-import { ErrorNotice, InlineSpinner, SetupNotice, Spinner } from "@/components/AppShell";
+import { ErrorNotice, InlineSpinner, SetupNotice } from "@/components/AppShell";
 import { MyBubble, Typing, ViaBubble } from "@/components/intake/Bubble";
 import { Composer } from "@/components/intake/Composer";
 import { Question } from "@/components/intake/Question";
 import { Review } from "@/components/intake/Review";
-import { RouteAhead, RouteProgress } from "@/components/intake/Route";
+import { RouteProgress } from "@/components/intake/Route";
 import { useViaTalk, type Line } from "@/components/intake/useViaTalk";
 import { ViaStage } from "@/components/intake/ViaStage";
+import { Welcome } from "@/components/intake/Welcome";
 import { COACH_URL, pingCoach } from "@/lib/coach";
 import { canHuddle, planAnswersChanged } from "@/lib/huddle";
+import { morph } from "@/lib/morph";
 import {
   AUTO_ADVANCE, STEPS, afterEdit, cleanAnswers, firstUnanswered, isMinor, isSensitive, looksHidden, mergeProfile, nextStep, nutritionRow, pastSteps, resumeStep,
   savedStatus, stepError, suggestion, valueOf, viaMood, visibleSteps,
@@ -189,10 +191,15 @@ export function WelcomeClient() {
   }
 
   function go(to: StepId, back: StepId | null = null) {
-    setProblem(null);
-    setNod(0);
-    setStep(to);
-    setReturnTo(back);
+    const show = () => {
+      setProblem(null);
+      setNod(0);
+      setStep(to);
+      setReturnTo(back);
+    };
+    // Leaving the introduction, Via glides up into the chat's header.
+    if (step === "hello") morph(show);
+    else show();
   }
 
   /** Asks an earlier question again, remembering where the user was. */
@@ -317,7 +324,7 @@ export function WelcomeClient() {
   const mood = viaMood(step, { busy: busy || asking, invalid: problem !== null, newSection: Boolean(previous && previous !== "hello" && STEPS[previous].section !== STEPS[step].section) });
   const main = "tag flex h-13 w-full items-center justify-center gap-2 rounded-xl bg-accent py-3.5 text-accent-ink disabled:opacity-50";
   const title = step === "done" && answers.name ? `You’re all set, ${answers.name}` : STEPS[step].title;
-  const big = step === "hello" || step === "done";
+  const big = step === "done";
 
   const said = (lines: Line[] | undefined) =>
     lines?.map((l) =>
@@ -336,19 +343,25 @@ export function WelcomeClient() {
           </Link>
         </div>
       )}
-      {isSupabaseConfigured && !loaded && !loadError && <Spinner />}
+      {isSupabaseConfigured && !loaded && !loadError && (
+        <p role="status" className="sr-only">
+          Loading
+        </p>
+      )}
 
-      {loaded && (
+      {loaded && step === "hello" && !minor && <Welcome busy={busy} onStart={() => void advance(answers)} onLater={() => void later()} />}
+
+      {loaded && (step !== "hello" || minor) && (
         <>
           <header className="shrink-0 border-b border-line pb-3">
             <div className="flex h-9 items-center justify-end">
-              {!minor && step !== "hello" && step !== "done" && (
+              {!minor && step !== "done" && (
                 <button type="button" onClick={() => void later()} disabled={busy} className="text-sm text-muted">
                   {status === "completed" ? "Close" : "Finish later"}
                 </button>
               )}
             </div>
-            <div className="flex justify-center">
+            <div className="mx-auto w-fit [view-transition-name:via]">
               <ViaStage step={minor ? "body" : step} mood={minor ? "idle" : mood} nod={nod} size={big && !minor ? 104 : 64} />
             </div>
             {isQuestion && !minor && (
@@ -368,7 +381,6 @@ export function WelcomeClient() {
               </div>
             ) : (
               <>
-                {step !== "hello" && said(talk.hello)}
                 {history.map((s) => (
                   <div key={s} className="flex flex-col gap-2">
                     <ViaBubble>{STEPS[s].title}</ViaBubble>
@@ -380,17 +392,7 @@ export function WelcomeClient() {
                 ))}
 
                 <div ref={current} key={step} tabIndex={-1} className="flex flex-col gap-2 outline-none">
-                  {step === "hello" ? (
-                    <>
-                      <ViaBubble>Hi, I’m Via. I’m an AI guide, not a person or a doctor. I’ll ask about you, your goal, your training and your food. Ask me anything as we go.</ViaBubble>
-                      <RouteAhead />
-                      <ViaBubble tone="note">
-                        Your answers are saved to your account. When you chat with the Coach or Nutrition guide, your goal, sore areas and food answers go to the AI provider (age, sex, height and weight too if you ask about targets), and so does anything you type to me. You can delete your answers at any time.
-                      </ViaBubble>
-                    </>
-                  ) : (
-                    <ViaBubble>{title}</ViaBubble>
-                  )}
+                  <ViaBubble>{title}</ViaBubble>
                   {STEPS[step].why && step !== "review" && (
                     <details className="w-fit max-w-[88%] text-xs text-muted">
                       <summary className="cursor-pointer py-1 underline">Why I ask</summary>
@@ -415,16 +417,7 @@ export function WelcomeClient() {
                   {/* after a side conversation the question is put again, next to its buttons */}
                   {isQuestion && Boolean(talk[step]?.length) && !asking && <ViaBubble>Back to it: {title}</ViaBubble>}
 
-                  {step === "hello" ? (
-                    <div className="space-y-2 pt-1">
-                      <button type="button" onClick={() => void advance(answers)} disabled={busy} className={main}>
-                        {busy ? <InlineSpinner /> : "Start"}
-                      </button>
-                      <button type="button" onClick={() => void later()} disabled={busy} className="tag h-11 w-full text-muted">
-                        Not now
-                      </button>
-                    </div>
-                  ) : step === "review" ? (
+                  {step === "review" ? (
                     <div className="space-y-4 pt-1">
                       <Review answers={answers} busy={busy} onChange={change} onDelete={() => void remove()} onEdit={edit} />
                       <button type="button" onClick={() => void finish()} disabled={busy} className={main}>
