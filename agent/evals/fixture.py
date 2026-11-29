@@ -86,6 +86,10 @@ PROFILES = {
     "none": None,
 }
 
+# setup answers: a sore knee and a dairy allergy
+INTAKE = {"goal": "muscle", "experience": "some", "days": [1, 2, 4], "session_minutes": 45, "equipment": ["gym"], "injuries": ["knee"],
+          "injury_note": "hurts on deep bending", "training_caution": False, "see_professional": False, "diet": "vegetarian", "allergies": ["dairy"], "meals": 3, "cuisine": "south"}
+
 # (session, ISO weekday 1..7, [(exercise, sets, rep_target, rep_min, rep_max)])
 PLAN = [
     ("Pull A", 1, [("lat", 3, "8–12", 8, 12), ("row", 3, "10–12", 10, 12), ("hammer", 3, "10–12", 10, 12)]),
@@ -129,8 +133,8 @@ def _e1rm(load: float, reps: int) -> float | None:
 
 
 class Fixture:
-    def __init__(self, today: date | None = None, profile: str = "adult", review: bool = True, pending: bool = False):
-        self.has_review, self.pending = review, pending
+    def __init__(self, today: date | None = None, profile: str = "adult", review: bool = True, pending: bool = False, intake: bool = False):
+        self.has_review, self.pending, self.intake = review, pending, intake
         self.profile = PROFILES[profile]
         self.stored: list[tuple[str, dict]] = []
         self.today = today or date.today()
@@ -222,6 +226,9 @@ class Fixture:
         code = params.get("code", "").removeprefix("eq.")
         return [f for f in FOODS if f["code"] == code][:1]
 
+    def _t_intake_profile(self, _: dict) -> list[dict]:
+        return [{"answers": INTAKE}] if self.intake else []
+
     def _t_session_skips(self, _: dict) -> list[dict]:
         return []
 
@@ -270,7 +277,7 @@ class Fixture:
         return []
 
 
-def make_supabase(today: date | None = None, profile: str = "adult", review: bool = True, pending: bool = False) -> tuple[UserSupabase, Fixture]:
-    fx = Fixture(today, profile, review, pending)
+def make_supabase(today: date | None = None, profile: str = "adult", review: bool = True, pending: bool = False, intake: bool = False) -> tuple[UserSupabase, Fixture]:
+    fx = Fixture(today, profile, review, pending, intake)
     client = httpx.AsyncClient(transport=httpx.MockTransport(fx.handle))
     return UserSupabase("https://fixture.local", "key", "token", client), fx

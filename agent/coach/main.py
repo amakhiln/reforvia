@@ -31,6 +31,7 @@ from .proposals import decide
 from .config import Settings
 from .graph import build_graph
 from .grounding import ungrounded
+from .intake import intake_block, load_intake
 from .llm import build_model, build_suggest_model
 from .memory import load_memories, memory_block
 from .prompts import build_system_prompt
@@ -44,7 +45,7 @@ log = logging.getLogger("coach")
 
 class ChatIn(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
-    agent: Literal["coach", "nutrition"] = "coach"
+    agent: Literal["coach", "nutrition", "via"] = "coach"
     tz: str | None = Field(default=None, max_length=64)
 
 
@@ -207,10 +208,11 @@ def create_app(
             history.pop(0)
         messages = [*history, HumanMessage(content=body.message)]
 
-        memories = await load_memories(sb)  # the user's notes; empty if the database hiccups, never a failed chat
+        memories = await load_memories(sb) if spec.personal else []  # the user's notes; empty if the database hiccups, never a failed chat
+        intake = intake_block(await load_intake(sb), spec.name) if spec.personal else ""  # what they told Via during setup
         earlier = await load_summary(sb) if spec.summary else ""  # what scrolled out of the window; empty if none or the database hiccups
         pending = await load_pending(sb) if spec.name == "coach" else None  # so the user can adjust it by chatting
-        cfg = {"configurable": {"sb": sb, "tz": tz, "user_id": user_id, "memories": memories, "summary": earlier, "pending": pending}, "recursion_limit": 14}
+        cfg = {"configurable": {"sb": sb, "tz": tz, "user_id": user_id, "memories": memories, "intake": intake, "summary": earlier, "pending": pending}, "recursion_limit": 14}
 
         async def stream() -> AsyncIterator[str]:
             buf: list[str] = []
@@ -291,7 +293,7 @@ def create_app(
                 return
             yield _sse({"type": "TEXT_MESSAGE_END", "messageId": msg_id})
             tools_used = [m.name or "" for m in (final or {}).get("messages", []) if isinstance(m, ToolMessage)]
-            suggest_llm = get_small_llm() if settings.suggestions else None
+            suggest_llm = get_small_llm() if settings.suggestions and spec.chip_scope else None
             # Chips are written while the reply is saved, so they add little waiting.
             chips_task = (
                 asyncio.create_task(asyncio.wait_for(suggest(suggest_llm, body.message, answer, tools_used, spec.chip_scope), timeout=6))
@@ -302,7 +304,7 @@ def create_app(
             # nor the Coach's own instructions? Only logged, never blocked. It runs while the reply is being saved.
             sources = [
                 _text(msg.content) or str(msg.content) for msg in (final or {}).get("messages", []) if isinstance(msg, ToolMessage)
-            ] + [r["content"] for r in rows] + [build_system_prompt(today, tz, memory_block(memories) + summary_block(earlier) + pending_block(pending))]
+            ] + [r["content"] for r in rows] + [build_system_prompt(today, tz, memory_block(memories) + intake + summary_block(earlier) + pending_block(pending))]
             check = asyncio.create_task(asyncio.to_thread(ungrounded, answer, sources, body.message))
             await question_saved()  # the question is stored before the reply
             try:
