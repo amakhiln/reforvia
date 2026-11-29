@@ -36,6 +36,8 @@ export type CoachEvent =
   | { type: "card"; card: CoachCard }
   | { type: "suggestions"; items: string[] }
   | { type: "proposal"; proposal: CoachProposal }
+  | { type: "answer"; field: string; value: unknown } // a setup answer Via heard, to be confirmed
+  | { type: "health" } // Via asks for the health check again
   | { type: "token"; text: string }
   | { type: "error"; message: string }
   | { type: "done" };
@@ -54,6 +56,8 @@ const TOOL_LABELS: Record<string, string> = {
   get_nutrition_targets: "Working out your targets",
   search_foods: "Searching foods",
   portion_nutrition: "Calculating the portion",
+  suggest_answer: "Reading your answer",
+  show_health_check: "Bringing up the health check",
 };
 
 /** The server speaks AG-UI (docs.ag-ui.com). This keeps the page on a small set of events it cares about. */
@@ -65,6 +69,8 @@ function fromAgUi(e: Record<string, unknown>): CoachEvent | null {
       return { type: "tool_done", id: String(e.toolCallId) };
     case "CUSTOM":
       if (e.name === "card") return { type: "card", card: e.value as CoachCard };
+      if (e.name === "answer" && e.value && typeof e.value === "object") return { type: "answer", ...(e.value as { field: string; value: unknown }) };
+      if (e.name === "health") return { type: "health" };
       if (e.name === "suggestions" && Array.isArray(e.value)) return { type: "suggestions", items: e.value.filter((x): x is string => typeof x === "string") };
       if (e.name === "proposal" && e.value && typeof e.value === "object") return { type: "proposal", proposal: { ...(e.value as Omit<CoachProposal, "status">), status: "pending" } };
       return null;

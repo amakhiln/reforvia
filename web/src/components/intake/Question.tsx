@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { CheckIcon } from "@/components/icons";
+import { LookPicker } from "./LookPicker";
 import {
-  ALLERGIES, CUISINES, DIETS, EQUIPMENT, EXPERIENCE, GOALS, HEALTH, INJURIES, MEALS, MINUTES, NAME_MAX, NOTE_MAX, SEXES, WEEKDAYS,
-  healthFlags, reviewRows, toggleChoice, type Answers, type Option, type StepId,
+  ALLERGIES, CUISINES, DIETS, EQUIPMENT, EXPERIENCE, HEALTH, INJURIES, MEALS, MINUTES, NAME_MAX, NOTE_MAX, SEXES, WEEKDAYS,
+  goalOptions, healthFlags, reviewRows, toggleChoice, type Answers, type Option, type StepId,
 } from "@/lib/intake";
 
 const field = "h-12 w-full rounded-xl border border-line bg-surface px-3.5 text-base";
@@ -92,6 +93,16 @@ function HealthCheck({ answers, onChange }: { answers: Answers; onChange: (patch
 
   return (
     <div className="space-y-2">
+      <button
+        type="button"
+        onClick={() => {
+          setSaid(Object.fromEntries(HEALTH.map((h) => [h.id, false])));
+          onChange(healthFlags([]));
+        }}
+        className="tag h-11 w-full rounded-xl bg-surface-2"
+      >
+        None of these
+      </button>
       {answers.training_caution !== undefined && Object.keys(said).length === 0 && (
         <p className="rounded-xl bg-surface-2 px-3.5 py-2.5 text-sm">Saved result: {saved}. Answer again to change it, or continue.</p>
       )}
@@ -130,7 +141,9 @@ export function Question({ step, answers: a, onChange }: { step: StepId; answers
     case "birth_year":
       return <Num label="Year of birth" placeholder="e.g. 1995" value={a.birth_year} onChange={(birth_year) => onChange({ birth_year })} />;
     case "goal":
-      return pickOne("Main goal", GOALS, a.goal, "goal", "grid-cols-1");
+      return pickOne("Main goal", goalOptions(a), a.goal, "goal", "grid-cols-1");
+    case "look":
+      return <LookPicker answers={a} onPick={(look) => onChange({ look })} />;
     case "health":
       return <HealthCheck answers={a} onChange={onChange} />;
     case "injuries":
@@ -141,8 +154,7 @@ export function Question({ step, answers: a, onChange }: { step: StepId; answers
         </div>
       );
     case "sex":
-      // Tapping the chosen one again clears it: this question may be left empty.
-      return <Choices label="Sex" options={SEXES} selected={a.sex ? [a.sex] : []} onPick={(id) => onChange({ sex: a.sex === id ? undefined : id })} />;
+      return pickOne("Sex", SEXES, a.sex, "sex");
     case "body":
       return (
         <div className="grid grid-cols-2 gap-3">

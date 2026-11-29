@@ -36,6 +36,7 @@ class Settings:
     chat_summary: bool = field(default_factory=lambda: os.environ.get("COACH_SUMMARY", "on").strip().lower() not in ("off", "0", "false", "no"))
     suggest_model: str = field(default_factory=lambda: os.environ.get("COACH_SUGGEST_MODEL", "anthropic/claude-haiku-5.5"))
     daily_message_limit: int = field(default_factory=lambda: _int("DAILY_MESSAGE_LIMIT", 30))
+    via_daily_limit: int = field(default_factory=lambda: _int("VIA_DAILY_LIMIT", 20))  # messages to the setup guide, counted apart
     rate_per_minute: int = field(default_factory=lambda: _int("COACH_RATE_PER_MINUTE", 6))  # messages per user per minute; 0 turns it off
     history_messages: int = field(default_factory=lambda: _int("COACH_HISTORY_MESSAGES", 20))
     allowed_origins: tuple[str, ...] = field(

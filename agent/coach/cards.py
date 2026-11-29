@@ -58,3 +58,13 @@ def proposal_for(result: str) -> dict[str, Any] | None:
         card = {k: prop.get(k) for k in ("id", "kind", "summary", "preview", "expires_at")}
         return {**card, **{k: prop[k] for k in ("view", "replaces") if prop.get(k)}}
     return None
+
+
+def setup_event_for(tool: str, result: str) -> tuple[str, dict[str, Any]] | None:
+    """What the setup screen should show for one of Via's tool results: ("answer", {field, value}) or ("health", {})."""
+    data = _load(result) or {}
+    if tool == "suggest_answer" and isinstance(data.get("suggest"), dict):
+        return "answer", {k: data["suggest"].get(k) for k in ("field", "value")}
+    if tool == "show_health_check" and data.get("show_health"):
+        return "health", {}
+    return None

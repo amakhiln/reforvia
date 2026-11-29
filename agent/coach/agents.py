@@ -9,6 +9,7 @@ from typing import Callable
 from langchain_core.tools import BaseTool
 
 from .prompts import build_nutrition_prompt, build_system_prompt, build_via_prompt
+from .via import show_health_check, suggest_answer
 from .tools import TOOLS, get_nutrition_targets, get_weekly_volume, portion_nutrition, propose_memory, search_foods
 
 
@@ -32,5 +33,6 @@ NUTRITION = AgentSpec(
     "the user's daily targets, food values from the food tables (for example the protein in a food, or a portion), and how to reach a protein or calorie target",
     False,
 )
-VIA = AgentSpec("via", [], build_via_prompt, "", False, personal=False)  # explains the setup questions; can do nothing else
+# explains the setup questions and offers typed answers back to the user; its tools never read or write
+VIA = AgentSpec("via", [suggest_answer, show_health_check], build_via_prompt, "", False, personal=False)
 AGENTS = {a.name: a for a in (COACH, NUTRITION, VIA)}

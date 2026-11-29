@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   eatingGoal, firstUnanswered, gate, healthFlags, isMinor, nextStep, nutritionRow, prevStep, resumeStep, reviewRows,
+  AUTO_ADVANCE, afterEdit, cleanAnswers, goalOptions, lookOrder, looksHidden, pastSteps, suggestion, tipsFor,
   isSensitive, mergeProfile, routeStops, savedStatus, viaPose, stepError, toggleChoice, viaMood, visibleSteps, type Answers,
 } from "./intake.ts";
 
@@ -12,12 +13,12 @@ const full: Answers = {
   diet: "vegetarian", allergies: ["none"], meals: 3, cuisine: "mixed",
 };
 
-test("questions come in order, body details right after age, and height and weight only after sex is answered", () => {
-  assert.deepEqual(visibleSteps({}), ["hello", "name", "birth_year", "sex", "goal", "health", "injuries", "experience", "days", "minutes", "equipment", "diet", "allergies", "meals", "cuisine", "review", "done"]);
+test("questions come in order, the health check before any look, and height and weight only after sex", () => {
+  assert.deepEqual(visibleSteps({}), ["hello", "name", "birth_year", "sex", "health", "goal", "look", "injuries", "experience", "days", "minutes", "equipment", "diet", "allergies", "meals", "cuisine", "review", "done"]);
   assert.equal(nextStep("birth_year", {}), "sex"); // age comes first: nothing about a minor is asked
-  assert.equal(nextStep("sex", {}), "goal");
+  assert.equal(nextStep("sex", {}), "health");
   assert.equal(nextStep("sex", { sex: "male" }), "body");
-  assert.equal(prevStep("goal", { sex: "male" }), "body");
+  assert.equal(prevStep("health", { sex: "male" }), "body");
   assert.equal(prevStep("hello", {}), "hello");
   assert.equal(nextStep("done", {}), "done");
 });
@@ -156,9 +157,9 @@ test("only a first-time user is ever 'in progress'; skipping or finishing sticks
 
 test("the route shows the four parts in order, with how far each has been walked", () => {
   const at = (step: Parameters<typeof routeStops>[0]) => routeStops(step, { sex: "male" }).map((s) => `${s.section}:${s.done}/${s.total}`);
-  assert.deepEqual(at("name"), ["You:1/5", "Health:0/2", "Training:0/4", "Food:0/4"]);
-  assert.deepEqual(at("injuries"), ["You:5/5", "Health:2/2", "Training:0/4", "Food:0/4"]);
-  assert.deepEqual(at("review"), ["You:5/5", "Health:2/2", "Training:4/4", "Food:4/4"]);
+  assert.deepEqual(at("name"), ["You:1/4", "Health:0/1", "Goal:0/2", "Training:0/5", "Food:0/4"]);
+  assert.deepEqual(at("look"), ["You:4/4", "Health:1/1", "Goal:2/2", "Training:0/5", "Food:0/4"]);
+  assert.deepEqual(at("review"), ["You:4/4", "Health:1/1", "Goal:2/2", "Training:5/5", "Food:4/4"]);
   assert.equal(routeStops("hello", {})[0].done, 0);
 });
 
@@ -180,4 +181,101 @@ test("Via's hands follow the moment", () => {
 test("on personal questions Via's hands stay folded, whatever is happening", () => {
   for (const step of ["sex", "body", "health", "injuries"] as const)
     for (const mood of ["idle", "happy", "unsure", "thinking"] as const) assert.equal(viaPose(step, mood), "rest", `${step} ${mood}`);
+});
+
+test("looks are offered only when the health check flags nothing", () => {
+  assert.equal(looksHidden({}), false);
+  assert.equal(looksHidden({ training_caution: true }), true);
+  assert.equal(looksHidden({ see_professional: true }), true);
+  assert.ok(!visibleSteps({ training_caution: true }).includes("look"));
+  assert.ok(visibleSteps({ training_caution: false, see_professional: false }).includes("look"));
+});
+
+test("with no calorie targets, only strength and fitness goals are offered", () => {
+  assert.deepEqual(goalOptions({ see_professional: true }).map((g) => g.id), ["strength", "fitness"]);
+  assert.equal(goalOptions({}).length, 4);
+  assert.ok(stepError("goal", { goal: "fat_loss", see_professional: true }, YEAR));
+  assert.equal(firstUnanswered({ ...full, goal: "fat_loss", see_professional: true }, YEAR), "goal");
+});
+
+test("a look is optional, and removed once it is hidden", () => {
+  assert.equal(stepError("look", {}, YEAR), null);
+  assert.ok(stepError("look", { look: "giant" as never }, YEAR));
+  assert.equal(cleanAnswers({ ...full, look: "vtaper" }).look, "vtaper");
+  assert.equal(cleanAnswers({ ...full, look: "vtaper", training_caution: true }).look, undefined);
+});
+
+test("cleaning drops empty text, and height and weight without sex", () => {
+  const out = cleanAnswers({ name: "  ", sex: undefined, height_cm: 170, weight_kg: 70, dislikes: "" });
+  assert.deepEqual(out, {});
+});
+
+test("sex only changes the order of the looks", () => {
+  assert.equal(lookOrder("female")[0].id, "hourglass");
+  assert.equal(lookOrder("male")[0].id, "vtaper");
+  assert.deepEqual(lookOrder("female").map((l) => l.id).sort(), lookOrder(undefined).map((l) => l.id).sort());
+});
+
+test("tips are fixed text, with the waist figure worked out from the height", () => {
+  const tips = tipsFor({ look: "vtaper", height_cm: 175, weight_kg: 75 });
+  assert.equal(tips.length, 2);
+  assert.match(tips[0].text, /shoulders/i);
+  assert.match(tips[1].text, /under 87\.5 cm/);
+  assert.match(tips[1].basis, /NICE/);
+  assert.doesNotMatch(tipsFor({ look: "vtaper" })[1].text, /\d cm/); // no height, no figure
+  assert.doesNotMatch(tips.map((t) => t.text).join(" "), /perfect|ideal/i);
+});
+
+test("the waist guidance is left out where it does not apply, and there are no tips without a look", () => {
+  assert.equal(tipsFor({ look: "strong", height_cm: 170, weight_kg: 110 }).length, 1); // BMI 38: the guidance covers under 35
+  assert.deepEqual(tipsFor({ look: "none" }), []);
+  assert.deepEqual(tipsFor({}), []);
+  assert.deepEqual(tipsFor({ look: "vtaper", see_professional: true }), []);
+});
+
+test("a typed answer becomes a checked suggestion on its own question", () => {
+  assert.deepEqual(suggestion("weight_kg", 70, {}, YEAR), { step: "body", patch: { weight_kg: 70 }, label: "Weight: 70 kg" });
+  assert.deepEqual(suggestion("days", [1, 5], {}, YEAR), { step: "days", patch: { days: [1, 5] }, label: "Training days: Mon, Fri" });
+  assert.equal(suggestion("goal", "muscle", {}, YEAR)?.label, "Goal: Build muscle");
+  assert.equal(suggestion("injury_note", "old sprain", {}, YEAR)?.step, "injuries");
+  assert.equal(suggestion("birth_year", YEAR - 12, {}, YEAR)?.step, "birth_year"); // kept so the under-18 rule can apply
+});
+
+test("a suggestion that is unsafe, unknown or out of range is dropped", () => {
+  const no = (field: string, value: unknown, a: Answers = {}) => assert.equal(suggestion(field, value, a, YEAR), null, `${field}=${String(value)}`);
+  no("training_caution", false);
+  no("see_professional", false);
+  no("look", "vtaper", { training_caution: true });
+  no("goal", "fat_loss", { see_professional: true });
+  no("weight_kg", 700);
+  no("height_cm", "tall");
+  no("birth_year", 1800);
+  no("days", [1]);
+  no("meals", 9);
+  no("anything", "x");
+  no("name", { nested: true });
+});
+
+test("the thread shows the questions already passed, and single choices advance by themselves", () => {
+  assert.deepEqual(pastSteps("sex", {}), ["name", "birth_year"]);
+  assert.deepEqual(pastSteps("hello", {}), []);
+  assert.ok(pastSteps("review", full).includes("cuisine"));
+  assert.deepEqual(AUTO_ADVANCE, ["sex", "goal", "experience", "minutes", "diet", "meals", "cuisine"]);
+});
+
+test("after changing an earlier answer, the chat returns to where the user was", () => {
+  assert.deepEqual(afterEdit("goal", "meals", full, YEAR), { step: "meals", returnTo: null });
+  assert.deepEqual(afterEdit("days", "review", full, YEAR), { step: "review", returnTo: null });
+});
+
+test("a changed answer that opens a gap is asked about first, then the user returns", () => {
+  // newly flagged: the old goal is no longer offered
+  const flagged = cleanAnswers({ ...full, goal: "fat_loss", see_professional: true });
+  assert.deepEqual(afterEdit("health", "meals", flagged, YEAR), { step: "goal", returnTo: "meals" });
+  // sex answered for the first time: height and weight come next
+  assert.deepEqual(afterEdit("sex", "meals", { ...full, weight_kg: undefined }, YEAR), { step: "body", returnTo: "meals" });
+});
+
+test("if the question the user was on has gone, they move to the one after it", () => {
+  assert.deepEqual(afterEdit("health", "look", { ...full, training_caution: true }, YEAR), { step: "injuries", returnTo: null });
 });
