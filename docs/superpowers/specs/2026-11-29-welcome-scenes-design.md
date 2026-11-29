@@ -10,8 +10,8 @@ did not fit. Via should be met on a screen of its own, like an app's splash scre
 ## Scenes
 
 1. **Hi.** Via large and centred: drops in, waves, winks; "Hi, I'm Via". Moves on after about 3 seconds or on a tap.
-2. **Introduction.** One screen, no scrolling down to 320 × 568: Via, who it is (an AI guide, not a person or a doctor),
-   the five-part route, one data line with the full notice behind "Details", "Let's start" and "Not now".
+2. **Introduction.** One screen, no scrolling down to 320 × 568: Via, who it is ("Let's get to know you", an AI assistant;
+   the owner removed "not a person or a doctor" on 2026-11-29), the five-part route, one data line with the full notice behind "Details", "Let's start" and "Not now".
 3. **Chat.** The setup chat as before; the message box starts here.
 
 ## Motion

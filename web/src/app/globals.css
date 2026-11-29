@@ -70,6 +70,12 @@ input[type="number"] {
   outline-offset: 2px;
 }
 
+/* A heading or block that code moves focus to, so a screen reader starts there. It is not a control, so no ring. (A
+ * Tailwind outline-none cannot do this: the unlayered rule above wins over it.) */
+[tabindex="-1"]:focus-visible {
+  outline: none;
+}
+
 @keyframes pop {
   0% { transform: scale(0.92); }
   60% { transform: scale(1.06); }
