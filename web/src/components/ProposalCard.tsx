@@ -122,7 +122,7 @@ export function ProposalCard({
       {status === "pending" && !isNote && (
         <p className="mt-3 text-xs text-muted">
           {isPlan
-            ? "Nothing has changed yet. If you approve, this plan takes your current one’s place. The current one is kept."
+            ? "Nothing has changed yet. If you approve, this plan takes your current one’s place. You can switch back on the Plan screen."
             : "Nothing has changed yet. Reply in the chat to adjust it, or approve when it looks right."}
         </p>
       )}

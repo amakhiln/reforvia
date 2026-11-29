@@ -5,8 +5,10 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "@yusufceng1z/ding-react";
 import { AppShell, ErrorNotice, InlineSpinner, Spinner } from "@/components/AppShell";
 import { ExercisePicker as Picker, type Found } from "@/components/ExercisePicker";
+import { OtherPlans } from "@/components/OtherPlans";
 import { ChevronIcon, CloseIcon, PlusIcon, SwapIcon } from "@/components/icons";
 import { DAY_NAMES } from "@/lib/dates";
+import { earlierPlans, type EarlierPlan, type PlanListRow } from "@/lib/plans";
 import { defaultRep, parseSetsReps, replacementPatch, SETS_REPS_HELP } from "@/lib/repTarget";
 import { getSupabase } from "@/lib/supabase/client";
 
@@ -26,6 +28,7 @@ const saved = () => toast.success("Plan saved", { id: "plan-saved", duration: 15
 
 export default function PlanPage() {
   const [sessions, setSessions] = useState<Session[] | null>(null);
+  const [others, setOthers] = useState<EarlierPlan[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -43,6 +46,10 @@ export default function PlanPage() {
         .order("day_of_week")
         .order("sort_order");
       if (sErr) throw sErr;
+      // Separate from the plan itself: if this fails, the screen still works, just without the list. Without
+      // migration 0029 there is no "source" column, so nothing is listed.
+      const all = await sb.from("programs").select("id,name,source,is_active,created_at,program_sessions(day_of_week)").not("user_id", "is", null);
+      setOthers(all.error ? [] : earlierPlans((all.data ?? []) as unknown as PlanListRow[]));
       setSessions(
         ((data ?? []) as unknown as Session[]).map((s) => ({
           ...s,
@@ -83,6 +90,7 @@ export default function PlanPage() {
           {sessions.map((s) => (
             <SessionCard key={s.id} session={s} onChanged={load} />
           ))}
+          <OtherPlans plans={others} onSwitched={load} />
           <p className="tag pt-2 text-center text-muted">
             Exercise library includes content from{" "}
             <a href="https://wger.de" target="_blank" rel="noopener noreferrer" className="text-accent underline">

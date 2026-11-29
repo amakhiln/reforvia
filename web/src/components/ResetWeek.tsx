@@ -16,7 +16,7 @@ const COPY: Record<Kind, { button: string; warn: string; confirm: string }> = {
   },
   plan: {
     button: "Restore default plan",
-    warn: "Your plan is replaced with the default program. Logged workouts and history are kept.",
+    warn: "Your plan becomes the default program. If you’re on a huddle plan, it stays under Your other plans on the Plan screen. If you’re on a default plan, it is replaced, with your edits. Logged workouts and history are kept.",
     confirm: "Restore default plan",
   },
 };
