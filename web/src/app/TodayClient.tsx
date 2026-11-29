@@ -18,7 +18,8 @@ import { finishLine, parseFinish, type Finish } from "@/lib/viaMoments";
 import { DAY_NAMES, formatLongDate, isoWeekday, localISO, startOfWeekISO } from "@/lib/dates";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getSupabase } from "@/lib/supabase/client";
-import { gate, type IntakeStatus } from "@/lib/intake";
+import { canHuddle } from "@/lib/huddle";
+import { gate, type IntakeRow } from "@/lib/intake";
 import { weekProgress } from "@/lib/weekProgress";
 import { startWorkout } from "@/lib/workouts";
 import { prefetchBundle, primeBundle } from "@/lib/workoutBundle";
@@ -34,6 +35,7 @@ export function TodayClient() {
   const viaMode = useViaMode();
   const [finish, setFinish] = useState<Finish | null>(null); // the workout just finished, shown once
   const [setup, setSetup] = useState<{ show: "card" | "none"; done: boolean }>({ show: "none", done: false });
+  const [offerHuddle, setOfferHuddle] = useState(false);
   // Next keeps this view alive when you open a workout, so "busy" must come from live state that ends by itself:
   // `starting` while the workout is created, `navigating` until the next screen has rendered.
   const [starting, setStarting] = useState<string | null>(null);
@@ -47,8 +49,8 @@ export function TodayClient() {
     try {
       const sb = getSupabase();
       // First-time users go to Via before anything else. A failed read (or no table yet) changes nothing.
-      const intake = await sb.from("intake_profile").select("status").maybeSingle();
-      const row = intake.data as { status: IntakeStatus } | null;
+      const intake = await sb.from("intake_profile").select("status,step,answers").maybeSingle();
+      const row = intake.data as IntakeRow | null;
       const next = gate(row, Boolean(intake.error));
       if (next === "welcome") return router.replace("/welcome");
       setSetup({ show: next, done: row?.status === "completed" });
@@ -68,6 +70,15 @@ export function TodayClient() {
       if (sErr) throw sErr;
       if (wErr) throw wErr;
       setSessions((s ?? []) as ProgramSession[]);
+      // Offered until the active plan is one the huddle made. A failed read (or no column yet) offers nothing.
+      if (canHuddle(row) === "ok") {
+        void sb
+          .from("programs")
+          .select("source")
+          .eq("id", programId)
+          .maybeSingle()
+          .then(({ data }: { data: { source?: string } | null }) => setOfferHuddle(Boolean(data) && data!.source !== "huddle"));
+      } else setOfferHuddle(false);
       setWorkouts((w ?? []) as Workout[]);
       try {
         const done = parseFinish(sessionStorage.getItem("via-finish"), localISO());
@@ -175,6 +186,15 @@ export function TodayClient() {
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold">Finish setting up with Via</span>
                 <span className="mt-0.5 block text-sm text-muted">A few questions about you, your training and your food.</span>
+              </span>
+              <ChevronIcon className="-rotate-90 size-4 shrink-0 text-muted" />
+            </Link>
+          )}
+          {offerHuddle && (
+            <Link href="/huddle" className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4">
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">Build your plan</span>
+                <span className="mt-0.5 block text-sm text-muted">The Coach and the Nutrition guide plan your week with you.</span>
               </span>
               <ChevronIcon className="-rotate-90 size-4 shrink-0 text-muted" />
             </Link>

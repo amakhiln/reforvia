@@ -29,6 +29,8 @@ async def test_get_my_plan_sorts_and_names_days():
     req = fake.requests[-1]
     assert req.url.params["user_id"] == "not.is.null"  # never the shared template
     assert req.headers["authorization"] == "Bearer good-token" and req.headers["apikey"] == "pub-key"
+    asked = next(r for r in fake.requests if r.url.path.endswith("/program_sessions")).url.params
+    assert asked["programs.is_active"] == "eq.true" and "programs!inner(is_active)" in asked["select"]  # earlier plans are kept
 
 
 async def test_get_recent_workouts_formats_sets_and_clamps_limit():

@@ -29,6 +29,8 @@ services:
       - key: ANALYST_TZ
         value: Asia/Kolkata
       - key: COACH_MODEL
-        value: anthropic/claude-sonnet-5.5  # any OpenRouter model id with tool calling
+        value: openai/gpt-6.1-terra  # any OpenRouter model id with tool calling
       - key: DAILY_MESSAGE_LIMIT
         value: "30"
+      - key: HUDDLE_DAILY_LIMIT   # plan huddle agent turns per user per day
+        value: "15"

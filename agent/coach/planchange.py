@@ -103,7 +103,8 @@ async def build_plan_change(sb: UserSupabase, changes: list[PlanChange]) -> tupl
     sessions = await sb.select(
         "program_sessions",
         {
-            "select": "id,name,day_of_week,is_optional,sort_order,planned_exercises(id,exercise_id,planned_sets,rep_target,rep_min,rep_max,per_side,is_timed,sort_order,exercises(name))",
+            "select": "id,name,day_of_week,is_optional,sort_order,programs!inner(is_active),planned_exercises(id,exercise_id,planned_sets,rep_target,rep_min,rep_max,per_side,is_timed,sort_order,exercises(name))",
+            "programs.is_active": "eq.true",  # a user can have earlier plans too
             "user_id": "not.is.null",
             "order": "day_of_week.asc,sort_order.asc",
         },

@@ -31,6 +31,7 @@ from .proposals import decide
 from .config import Settings
 from .graph import build_graph
 from .grounding import ungrounded
+from .huddle_api import huddle_router
 from .intake import intake_block, load_intake
 from .llm import build_model, build_suggest_model
 from .memory import load_memories, memory_block
@@ -136,6 +137,8 @@ def create_app(
         if not state["push_built"]:
             state["push"], state["push_built"] = make_web_push(settings), True
         return state["push"]
+
+    app.include_router(huddle_router(settings, limiter, lambda: state["http"], lambda: get_llm(streaming=False)))
 
     @app.get("/health")
     async def health() -> dict[str, Any]:

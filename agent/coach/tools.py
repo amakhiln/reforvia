@@ -16,6 +16,7 @@ from .memory import KINDS, resolve
 from .nutrition import targets as nutrition_targets
 from .pending import supersede
 from .planchange import PlanChange, build_plan_change
+from .plans import active_huddle_plan
 from .progression import suggest_next
 from .proposals import create_proposal
 from .supa import SupabaseError, UserSupabase
@@ -89,7 +90,8 @@ async def get_my_plan(config: RunnableConfig) -> str:
     rows = await sb.select(
         "program_sessions",
         {
-            "select": "name,day_of_week,is_optional,sort_order,planned_exercises(planned_sets,rep_target,sort_order,exercises(name))",
+            "select": "name,day_of_week,is_optional,sort_order,programs!inner(is_active),planned_exercises(planned_sets,rep_target,sort_order,exercises(name))",
+            "programs.is_active": "eq.true",  # a user can have earlier plans too
             "user_id": "not.is.null",
             "order": "day_of_week.asc,sort_order.asc",
         },
@@ -305,7 +307,8 @@ async def get_nutrition_targets(config: RunnableConfig = None) -> str:  # type: 
     sb = _sb(config)
     profile = await sb.select("nutrition_profile", {"select": "birth_year,sex,height_cm,weight_kg,goal,diet,see_professional", "limit": "1"})
     weekly = await sb.rpc("weekly_summary", {"p_weeks": 5, "p_today": _today(config).isoformat()}) or []
-    out = nutrition_targets(profile[0] if profile else None, [{"sessions": w["sessions"]} for w in weekly], _today(config))
+    plan = await active_huddle_plan(sb)
+    out = nutrition_targets(profile[0] if profile else None, [{"sessions": w["sessions"]} for w in weekly], _today(config), plan)
     if profile and out.get("ok"):
         out["diet"] = profile[0]["diet"]
     return _json(out)

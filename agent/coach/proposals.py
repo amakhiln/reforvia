@@ -10,8 +10,9 @@ from typing import Any
 
 from .supa import UserSupabase
 
-KINDS = ("plan_change", "memory")
+KINDS = ("plan_change", "memory", "new_plan")
 TTL = timedelta(minutes=30)
+LONG_TTL = {"new_plan": timedelta(days=7)}  # a whole new plan is worth more than one sitting to think over
 MAX_PREVIEW_LINES = 8
 MAX_LINE = 200
 
@@ -30,7 +31,7 @@ async def create_proposal(
         "summary": summary.strip()[:300] or "Proposed change",
         # shown to the user as the real diff, so it is built by code from the validated payload, never by the model
         "preview": [line.strip()[:MAX_LINE] for line in preview if line.strip()][:MAX_PREVIEW_LINES],
-        "expires_at": (datetime.now(timezone.utc) + TTL).isoformat(),
+        "expires_at": (datetime.now(timezone.utc) + LONG_TTL.get(kind, TTL)).isoformat(),
     }
     await sb.insert("agent_proposals", row)
     card = {k: row[k] for k in ("id", "kind", "summary", "preview", "expires_at")}

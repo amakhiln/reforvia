@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "@yusufceng1z/ding-react";
 import { AppShell, ErrorNotice, InlineSpinner, Spinner } from "@/components/AppShell";
@@ -30,14 +31,15 @@ export default function PlanPage() {
   const load = useCallback(async () => {
     try {
       const sb = getSupabase();
-      const { error: pErr } = await sb.rpc("ensure_my_program");
+      const { data: programId, error: pErr } = await sb.rpc("ensure_my_program"); // the active plan
       if (pErr) throw pErr;
+      if (!programId) return setSessions([]);
       const { data, error: sErr } = await sb
         .from("program_sessions")
         .select(
           "id,name,day_of_week,is_optional,sort_order,planned_exercises(id,exercise_id,sort_order,planned_sets,rep_target,is_timed,exercises(name,main_muscles,equipment))",
         )
-        .not("user_id", "is", null)
+        .eq("program_id", programId)
         .order("day_of_week")
         .order("sort_order");
       if (sErr) throw sErr;
@@ -72,6 +74,9 @@ export default function PlanPage() {
       )}
       {sessions && sessions.length > 0 && (
         <div className="space-y-3">
+          <Link href="/huddle" className="tag flex h-11 items-center justify-center rounded-xl border border-line text-accent">
+            Build a new plan
+          </Link>
           <p className="text-sm text-muted">
             Changes apply to future sessions. A workout you’ve already started keeps its exercises.
           </p>
