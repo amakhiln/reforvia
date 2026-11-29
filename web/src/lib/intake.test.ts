@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   eatingGoal, firstUnanswered, gate, healthFlags, isMinor, nextStep, nutritionRow, prevStep, resumeStep, reviewRows,
-  isSensitive, mergeProfile, routeStops, savedStatus, stepError, toggleChoice, viaMood, visibleSteps, type Answers,
+  isSensitive, mergeProfile, routeStops, savedStatus, viaPose, stepError, toggleChoice, viaMood, visibleSteps, type Answers,
 } from "./intake.ts";
 
 const YEAR = 2026;
@@ -165,4 +165,19 @@ test("the route shows the four parts in order, with how far each has been walked
 test("personal questions are marked, so Via holds still on them", () => {
   for (const step of ["sex", "body", "health", "injuries"] as const) assert.equal(isSensitive(step), true, step);
   for (const step of ["name", "goal", "days", "cuisine"] as const) assert.equal(isSensitive(step), false, step);
+});
+
+test("Via's hands follow the moment", () => {
+  assert.equal(viaPose("hello", "idle"), "wave");
+  assert.equal(viaPose("goal", "idle"), "point");
+  assert.equal(viaPose("days", "happy"), "point");
+  assert.equal(viaPose("days", "thinking"), "think");
+  assert.equal(viaPose("days", "unsure"), "open");
+  assert.equal(viaPose("review", "happy"), "open");
+  assert.equal(viaPose("done", "happy"), "cheer");
+});
+
+test("on personal questions Via's hands stay folded, whatever is happening", () => {
+  for (const step of ["sex", "body", "health", "injuries"] as const)
+    for (const mood of ["idle", "happy", "unsure", "thinking"] as const) assert.equal(viaPose(step, mood), "rest", `${step} ${mood}`);
 });

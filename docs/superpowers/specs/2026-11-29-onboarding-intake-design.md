@@ -145,3 +145,9 @@ Component split, Via's exact hue and shape, wording of "Why I ask", transitions.
   celebrates at the end. On sex, height and weight, health and injuries Via only breathes. Wink is an added face.
 - Progress is a route through the four parts; the hello screen draws it. Questions slide in the way you are travelling.
 - With motion turned off, nothing travels: new content only fades in.
+
+## Update: hands and feet
+Via has floating mitten hands and feet, drawn in the app over the blobatar (`ViaLimbs`). Hello: waves. Ordinary
+questions: points at the answers. Personal questions: hands folded and still. Thinking (after a short delay): taps its
+chin. Review or an invalid answer: hands at the sides. Finish: both hands up, feet kicked out. The small avatar on
+Today has none.

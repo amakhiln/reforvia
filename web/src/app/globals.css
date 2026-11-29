@@ -108,7 +108,46 @@ input[type="number"] {
   background: var(--accent); opacity: 0; animation: burst 1000ms 420ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 .burst i:nth-child(3n) { background: var(--text); width: 6px; height: 6px; margin: -3px; }
+/* Via's hands and feet, in the avatar's 0–100 units. Colours are a shade of Via's orange, outlined to stand off it. */
+.via-shadow { position: absolute; left: 22%; right: 22%; bottom: 0; height: 5%; border-radius: 50%; background: var(--text); opacity: 0.12; }
+.via-limbs { overflow: visible; }
+.via-limbs .paw, .via-limbs .step { fill: #d6531a; }
+.via-limbs .paw { stroke: var(--bg); stroke-width: 1.6; }
+.via-limbs .mitt, .via-limbs .toe { transition: transform 550ms cubic-bezier(0.16, 1, 0.3, 1); }
+.via-limbs .mitt-l { transform: translate(5px, 64px) rotate(18deg); }
+.via-limbs .mitt-r { transform: translate(95px, 64px) rotate(-18deg); }
+.via-limbs .toe-l { transform: translate(35px, 100px); }
+.via-limbs .toe-r { transform: translate(65px, 100px); }
+.via-limbs .wag { transform-origin: 0 10px; }
+.via-limbs .step { transform-origin: 0 0; }
+.via-limbs .finger { opacity: 0; transition: opacity 200ms; }
+/* hello: after landing, raise a hand, wave it and put it down */
+.via-limbs[data-pose="wave"] .mitt-r { animation: via-raise 2.8s 900ms cubic-bezier(0.45, 0, 0.25, 1); }
+.via-limbs[data-pose="wave"] .mitt-r .wag { animation: via-wag 420ms 1250ms ease-in-out 5 alternate; }
+.via-limbs[data-pose="point"] .mitt-r { transform: translate(90px, 82px) rotate(180deg); }
+.via-limbs[data-pose="point"] .mitt-r .finger { opacity: 1; }
+.via-limbs[data-pose="point"] .mitt-r .wag { animation: via-jab 800ms 500ms ease-in-out 4 alternate; }
+.via-limbs[data-pose="rest"] .mitt-l { transform: translate(40px, 72px) rotate(62deg); }
+.via-limbs[data-pose="rest"] .mitt-r { transform: translate(60px, 72px) rotate(-62deg); }
+/* the delay keeps a quick save from flicking the hand up and down */
+.via-limbs[data-pose="think"] .mitt-r { transform: translate(65px, 71px) rotate(-52deg); transition-delay: 450ms; }
+.via-limbs[data-pose="think"] .mitt-r .wag { animation: via-tap 700ms 900ms ease-in-out infinite alternate; }
+.via-limbs[data-pose="think"] .toe-r .step { animation: via-foot 450ms 900ms ease-in-out infinite alternate; }
+.via-limbs[data-pose="cheer"] .mitt-l { transform: translate(0, 18px) rotate(-30deg); }
+.via-limbs[data-pose="cheer"] .mitt-r { transform: translate(100px, 18px) rotate(30deg); }
+.via-limbs[data-pose="cheer"] .wag { animation: via-wag 340ms 400ms ease-in-out 8 alternate; }
+.via-limbs[data-pose="cheer"] .toe-l { transform: translate(24px, 96px) rotate(28deg); }
+.via-limbs[data-pose="cheer"] .toe-r { transform: translate(76px, 96px) rotate(-28deg); }
+@keyframes via-raise {
+  18%, 82% { transform: translate(100px, 30px) rotate(4deg); }
+}
+@keyframes via-wag { from { transform: rotate(-17deg); } to { transform: rotate(17deg); } }
+@keyframes via-jab { to { transform: translateY(-5px); } }
+@keyframes via-tap { to { transform: translateY(2.5px); } }
+@keyframes via-foot { to { transform: translateY(-3px) rotate(-12deg); } }
+
 @media (prefers-reduced-motion: reduce) {
+  .via-limbs, .via-limbs * { animation: none !important; transition: none !important; }
   /* nothing travels: new content only fades in */
   .step-fwd, .step-back, .rise, .choice-in { animation: fade-in 200ms ease-out backwards; animation-delay: 0ms !important; }
   .check-in, .route-draw, .route-stop { animation: none; }

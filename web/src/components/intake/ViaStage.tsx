@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ViaLimbs } from "./ViaLimbs";
 import { ViaAvatar } from "@/components/ViaAvatar";
-import { isSensitive, type Mood, type StepId } from "@/lib/intake";
+import { isSensitive, viaPose, type Mood, type StepId } from "@/lib/intake";
 
 const EASE = "cubic-bezier(0.16, 1, 0.3, 1)";
 const at = (y: number, sx = 1, sy = 1, tilt = 0) => ({ transform: `translateY(${y}px) rotate(${tilt}deg) scale(${sx}, ${sy})` });
@@ -30,8 +31,9 @@ const CELEBRATE = [
 const DOTS = 14;
 
 /**
- * Via on the setup screens: drops in and winks on hello, hops to each new question, nods at a choice and celebrates at
- * the end. On personal questions Via only breathes, so no movement can read as a reaction. Nothing moves for people who
+ * Via on the setup screens, with floating hands and feet: drops in, winks and waves on hello, hops to each new question
+ * and points at the answers, nods at a choice, taps its chin while thinking and celebrates at the end. On personal
+ * questions Via folds its hands and only breathes, so no movement can read as a reaction. Nothing moves for people who
  * turn motion off.
  */
 export function ViaStage({ step, mood, nod, size }: { step: StepId; mood: Mood; nod: number; size: number }) {
@@ -67,7 +69,9 @@ export function ViaStage({ step, mood, nod, size }: { step: StepId; mood: Mood; 
   }, [step]);
 
   return (
-    <div className="relative" style={{ width: size, height: size }}>
+    // taller than the avatar, to leave room for the feet
+    <div className="relative" style={{ width: size, height: size * 1.16 }}>
+      <div aria-hidden className="via-shadow" />
       {step === "done" && (
         <div aria-hidden className="burst">
           {Array.from({ length: DOTS }, (_, i) => (
@@ -75,8 +79,9 @@ export function ViaStage({ step, mood, nod, size }: { step: StepId; mood: Mood; 
           ))}
         </div>
       )}
-      <div ref={body} className="relative origin-bottom">
+      <div ref={body} className="relative origin-bottom leading-none" style={{ height: size }}>
         <ViaAvatar mood={step === "hello" && winking ? "wink" : mood} size={size} />
+        <ViaLimbs pose={viaPose(step, mood)} size={size} />
       </div>
     </div>
   );
