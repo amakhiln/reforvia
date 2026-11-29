@@ -56,10 +56,10 @@ export function Welcome({ busy, onStart, onLater }: { busy: boolean; onStart: ()
       ) : (
         <div className="flex w-full grow flex-col items-center">
           <h2 ref={heading} tabIndex={-1} className="rise mt-3 text-2xl font-semibold tracking-tight outline-none" style={later(150)}>
-            I’m your AI guide
+            Let’s get to know you
           </h2>
           <p className="rise mt-2 max-w-xs text-balance text-[0.9375rem] leading-relaxed" style={later(260)}>
-            Not a person or a doctor. I’ll ask about you, your goal, your training and your food. Ask me anything as we go.
+            I’m your AI assistant. So your plan fits your life, I’ll ask about your goal, training and food. Ask me anything.
           </p>
           <div className="rise mt-3 w-full max-w-[19rem]" style={later(370)}>
             <RouteAhead />
