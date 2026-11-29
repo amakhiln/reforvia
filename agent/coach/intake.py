@@ -22,6 +22,9 @@ INJURIES = {"shoulder": "shoulder", "elbow": "elbow", "wrist": "wrist", "lower_b
 DIETS = {"any": "no restriction", "vegetarian": "vegetarian", "eggetarian": "eggetarian", "vegan": "vegan"}
 ALLERGIES = {"dairy": "dairy", "gluten": "gluten", "tree_nuts": "tree nuts", "peanuts": "peanuts", "soy": "soy", "egg": "egg", "fish": "fish", "shellfish": "shellfish"}
 CUISINES = {"south": "South Indian", "north": "North Indian", "mixed": "mixed", "other": "other"}
+# look: label and the muscles that get extra attention (mirrors LOOKS in web/src/lib/intake.ts)
+LOOKS = {"vtaper": "V-taper", "hourglass": "Hourglass", "athletic": "Athletic", "strong": "Strong"}
+ATTENTION = {"vtaper": "side shoulders, lats and upper chest", "hourglass": "glutes, side shoulders and upper back", "athletic": "balanced full body, core and some cardio", "strong": "heavy compound lifts"}
 NAME_MAX = 40
 NOTE_MAX = 200
 
@@ -64,6 +67,9 @@ def _coach(a: dict[str, Any]) -> list[tuple[str, str]]:
         ("Equipment", _many(EQUIPMENT, a.get("equipment"))),
         ("Sore or injured areas", f"{sore}. Avoid exercises that load them, or say why care is needed" if sore else ""),
     ]
+    look = _one(LOOKS, a.get("look"))
+    if look and a.get("training_caution") is not True and a.get("see_professional") is not True:
+        lines.append(("Look they are training toward", f"{look}. Give extra attention to {ATTENTION[a['look']]}. Never comment on their body or promise a shape"))
     if a.get("training_caution") is True:
         lines.append(("Health check", "says to see a doctor before training. Mention this when advising on exercise and keep suggestions gentle"))
     return lines

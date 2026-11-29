@@ -10,8 +10,9 @@ export function RouteProgress({ step, answers, position, total }: { step: StepId
         {stops.map((s) => {
           const current = s.section === now;
           const share = s.done / s.total;
+          // the minimum in flexGrow gives a part with one question room for its name
           return (
-            <div key={s.section} style={{ flexGrow: s.total }} className="min-w-0 basis-0">
+            <div key={s.section} style={{ flexGrow: Math.max(s.total, 2.5) }} className="min-w-0 basis-0">
               <div className="relative h-1.5 rounded-full bg-surface-2">
                 <div className="absolute inset-0 overflow-hidden rounded-full">
                   <div className="route-fill h-full origin-left bg-accent" style={{ transform: `scaleX(${share})` }} />
@@ -32,16 +33,17 @@ export function RouteProgress({ step, answers, position, total }: { step: StepId
 
 const STOPS = [
   { label: "You", x: 28, y: 44 },
-  { label: "Health", x: 116, y: 18 },
-  { label: "Training", x: 204, y: 46 },
-  { label: "Food", x: 292, y: 20 },
+  { label: "Health", x: 94, y: 18 },
+  { label: "Goal", x: 160, y: 46 },
+  { label: "Training", x: 226, y: 20 },
+  { label: "Food", x: 292, y: 44 },
 ];
 
 /** On the hello screen: the way ahead, drawn once. */
 export function RouteAhead() {
   return (
-    <svg viewBox="0 0 320 78" className="mx-auto w-full max-w-sm" role="img" aria-label="Four parts: you, health, training and food">
-      <path pathLength={1} d="M28 44 C58 44 80 18 116 18 S168 46 204 46 S258 20 292 20" fill="none" strokeWidth="3" strokeLinecap="round" className="route-draw stroke-accent" />
+    <svg viewBox="0 0 320 78" className="mx-auto w-full max-w-sm" role="img" aria-label="Five parts: you, health, goal, training and food">
+      <path pathLength={1} d="M28 44 C52 44 70 18 94 18 S136 46 160 46 S202 20 226 20 S268 44 292 44" fill="none" strokeWidth="3" strokeLinecap="round" className="route-draw stroke-accent" />
       {STOPS.map((s, i) => (
         <g key={s.label} className="route-stop" style={{ animationDelay: `${700 + i * 260}ms`, transformOrigin: `${s.x}px ${s.y}px` }}>
           <circle cx={s.x} cy={s.y} r="8" strokeWidth="3" className="fill-bg stroke-accent" />

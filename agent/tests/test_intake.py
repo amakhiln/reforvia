@@ -65,16 +65,16 @@ async def test_a_database_problem_gives_no_answers():
     assert await load_intake(UserSupabase("https://x.supabase.co", "pub", "good-token", ok.client())) == {"goal": "muscle"}
 
 
-def test_via_has_no_tools():
-    assert AGENTS["via"].tools == [] and AGENTS["via"].summary is False
+def test_via_is_given_nothing_about_the_user():
+    assert AGENTS["via"].summary is False and AGENTS["via"].personal is False
 
 
-async def test_via_answers_without_tools_chips_or_the_users_notes():
-    app, fake, model = build(["I use your height to estimate calories."], {"intake_profile": [{"answers": ANSWERS}], "agent_memories": [{"id": "m", "kind": "fact", "text": "Secret note"}]})
+async def test_via_answers_without_chips_or_the_users_notes():
+    app, fake, model = build(["I use your height to estimate calories."], {"intake_profile": [{"answers": ANSWERS}], "agent_memories": [{"id": "m", "kind": "fact", "text": "Secret note"}], "rpc/agent_register_via_message": [{"allowed": True, "used": 1}]})
     events = parse((await post(app, {"message": "Why do you need my height?", "agent": "via"})).text)
     assert events[-1]["type"] == "RUN_FINISHED" and not [e for e in events if e.get("name") == "suggestions"]
     system = model.seen[0][0].content
-    assert "You are Via" in system and "cannot record or change" in system and "Secret note" not in system and "old sprain" not in system
+    assert "You are Via" in system and "cannot save" in system and "Secret note" not in system and "old sprain" not in system
     assert [r["agent"] for t, r in fake.inserted if t == "coach_messages"] == ["via", "via"]
 
 

@@ -2,7 +2,7 @@
  * unit-testable. agent/coach/intake.py repeats the answer choices, to turn a saved row into prompt text. */
 
 export type StepId =
-  | "hello" | "name" | "birth_year" | "goal" | "health" | "injuries" | "sex" | "body"
+  | "hello" | "name" | "birth_year" | "sex" | "body" | "health" | "goal" | "look" | "injuries"
   | "experience" | "days" | "minutes" | "equipment" | "diet" | "allergies" | "meals" | "cuisine"
   | "review" | "done";
 
@@ -12,11 +12,13 @@ export type EatingGoal = "lose" | "maintain" | "gain";
 export type Diet = "any" | "vegetarian" | "eggetarian" | "vegan";
 export type Experience = "new" | "some" | "experienced";
 export type Cuisine = "south" | "north" | "mixed" | "other";
+export type Look = "vtaper" | "hourglass" | "athletic" | "strong" | "none";
 
 export type Answers = {
   name?: string;
   birth_year?: number;
   goal?: Goal;
+  look?: Look; // never kept when the health check flags anything
   training_caution?: boolean;
   see_professional?: boolean;
   injuries?: string[];
@@ -71,6 +73,24 @@ export const HEALTH = [
   { id: "e", text: "An eating disorder, now or in the past" },
 ] as const;
 
+/** Looks to train toward. `attention` is the extra work each one asks for; `how` is its fixed tip. */
+export const LOOKS: (Option<Look> & { attention: string; how: string })[] = [
+  { id: "vtaper", label: "V-taper", attention: "Shoulders, back, upper chest", how: "A V shape comes from building your shoulders and upper back. Many people also need to lose some fat for it to show." },
+  { id: "hourglass", label: "Hourglass", attention: "Glutes, shoulders, upper back", how: "This look comes from building your glutes, shoulders and upper back. Your hips and ribcage set the base shape." },
+  { id: "athletic", label: "Athletic", attention: "All round, core, some cardio", how: "An athletic look comes from balanced full-body strength, with regular cardio." },
+  { id: "strong", label: "Strong", attention: "Heavy compound lifts", how: "Building size and strength takes heavy compound lifts, enough food and patience." },
+  { id: "none", label: "No particular look, just fitter", attention: "", how: "" },
+];
+
+/** Shown only when asked for, and only for the V-taper. A style target, never advice. */
+export const RATIO_TIP = {
+  text: "Some lifters aim for shoulders about 1.6 times the waist, measured around.",
+  basis: "A popular style target, not a health standard. Bone structure sets limits, and you never need to reach it.",
+};
+
+/** Choosing one of these is the whole answer, so the chat moves on by itself. */
+export const AUTO_ADVANCE: StepId[] = ["sex", "goal", "experience", "minutes", "diet", "meals", "cuisine"];
+
 export const NAME_MAX = 40;
 export const NOTE_MAX = 200;
 
@@ -80,9 +100,10 @@ export const STEPS: Record<StepId, { section: string; title: string; why: string
   birth_year: { section: "You", title: "What year were you born?", why: "Setup is for adults, and age is part of the calorie estimate." },
   sex: { section: "You", title: "Your sex", why: "Used only in the equation that estimates calories. You can skip it, and you won’t get calorie targets." },
   body: { section: "You", title: "Height and weight", why: "Used to estimate your daily calories and protein. You can skip this, and you won’t get calorie targets." },
-  goal: { section: "You", title: "What’s your main goal?", why: "It shapes your training and your eating targets." },
   health: { section: "Health", title: "A quick health check", why: "So the app knows when to point you to a doctor first. Only the result is saved, not which line you answered yes to." },
-  injuries: { section: "Health", title: "Any painful or injured areas?", why: "So exercises that load a sore area can be avoided." },
+  goal: { section: "Goal", title: "What’s your main goal?", why: "It shapes your training and your eating targets." },
+  look: { section: "Goal", title: "Which look are you training toward?", why: "It decides which muscles get extra work. There’s no correct answer, and you can skip it." },
+  injuries: { section: "Training", title: "Any painful or injured areas?", why: "So exercises that load a sore area can be avoided." },
   experience: { section: "Training", title: "How long have you been training?", why: "Newer lifters do better with simpler sessions." },
   days: { section: "Training", title: "Which days can you train?", why: "A plan only works if it fits your week. Pick two to six." },
   minutes: { section: "Training", title: "How long is a session?", why: "It decides how many exercises fit." },
@@ -100,7 +121,13 @@ const SENSITIVE: StepId[] = ["health", "injuries", "sex", "body"];
 
 export const isSensitive = (step: StepId) => SENSITIVE.includes(step);
 
-export const visibleSteps = (a: Answers): StepId[] => ORDER.filter((s) => s !== "body" || Boolean(a.sex));
+/** The health check hides looks and body tips if either of its results is set. */
+export const looksHidden = (a: Answers) => a.training_caution === true || a.see_professional === true;
+
+/** With no calorie targets (which covers eating disorders), weight goals are not offered. */
+export const goalOptions = (a: Answers) => (a.see_professional ? GOALS.filter((g) => g.id === "strength" || g.id === "fitness") : GOALS);
+
+export const visibleSteps = (a: Answers): StepId[] => ORDER.filter((s) => (s !== "body" || Boolean(a.sex)) && (s !== "look" || !looksHidden(a)));
 
 export function nextStep(id: StepId, a: Answers): StepId {
   const steps = visibleSteps(a);
@@ -129,7 +156,9 @@ export function stepError(step: StepId, a: Answers, year: number): string | null
       if (!within(a.birth_year, 1930, year) || !Number.isInteger(a.birth_year)) return "Enter a year, like 1995.";
       return isMinor(a.birth_year!, year) ? "Setup is for adults (18 and over)." : null;
     case "goal":
-      return oneOf(GOALS, a.goal) ? null : pick;
+      return oneOf(goalOptions(a), a.goal) ? null : pick;
+    case "look":
+      return a.look === undefined || oneOf(LOOKS, a.look) ? null : pick;
     case "health":
       return a.training_caution === undefined || a.see_professional === undefined ? "Answer each line to continue." : null;
     case "injuries":
@@ -212,16 +241,17 @@ const labels = <T>(list: Option<T>[], values: T[] | undefined) => list.filter((o
 const label = <T>(list: Option<T>[], v: T | undefined) => labels(list, v === undefined ? [] : [v]);
 
 const SHORT: Partial<Record<StepId, string>> = {
-  name: "Name", birth_year: "Born", goal: "Goal", health: "Health check", injuries: "Sore areas", sex: "Sex", body: "Height and weight",
+  name: "Name", birth_year: "Born", look: "Look", goal: "Goal", health: "Health check", injuries: "Sore areas", sex: "Sex", body: "Height and weight",
   experience: "Experience", days: "Training days", minutes: "Session length", equipment: "Equipment", diet: "Eating", allergies: "Allergies and dislikes", meals: "Meals a day", cuisine: "Cuisine",
 };
 
-function value(step: StepId, a: Answers): string {
+export function valueOf(step: StepId, a: Answers): string {
   const join = (...parts: (string | undefined | false)[]) => parts.filter(Boolean).join(" · ");
   switch (step) {
     case "name": return a.name ?? "";
     case "birth_year": return a.birth_year ? String(a.birth_year) : "";
     case "goal": return label(GOALS, a.goal);
+    case "look": return label(LOOKS, a.look);
     case "health":
       if (a.training_caution === undefined) return "";
       return join(a.training_caution && "See a doctor before training", a.see_professional && "No calorie targets") || "Nothing flagged";
@@ -241,10 +271,10 @@ function value(step: StepId, a: Answers): string {
 }
 
 export function reviewRows(a: Answers): { step: StepId; label: string; value: string }[] {
-  const optional: StepId[] = ["name", "sex", "body"];
+  const optional: StepId[] = ["name", "sex", "body", "look"];
   return visibleSteps(a)
     .filter((s) => SHORT[s])
-    .map((s) => ({ step: s, label: SHORT[s]!, value: value(s, a) || (optional.includes(s) ? "Skipped" : "Not answered") }));
+    .map((s) => ({ step: s, label: SHORT[s]!, value: valueOf(s, a) || (optional.includes(s) ? "Skipped" : "Not answered") }));
 }
 
 /** What Today does about setup. A failed read (such as before the migration) never redirects anyone. */
@@ -296,7 +326,7 @@ export function savedStatus(current: IntakeStatus | null, action: "continue" | "
 export function routeStops(step: StepId, a: Answers): { section: string; done: number; total: number }[] {
   const steps = visibleSteps(a);
   const at = steps.indexOf(step);
-  return ["You", "Health", "Training", "Food"].map((section) => {
+  return ["You", "Health", "Goal", "Training", "Food"].map((section) => {
     const own = steps.filter((s) => STEPS[s].section === section);
     return { section, done: own.filter((s) => steps.indexOf(s) <= at).length, total: own.length };
   });
@@ -311,4 +341,85 @@ export function viaPose(step: StepId, mood: Mood): Pose {
   if (mood === "thinking") return "think";
   if (step === "done") return "cheer";
   return step === "review" || mood === "unsure" ? "open" : "point";
+}
+
+/** What is saved: no empty text, no height or weight without sex, and no look once the health check hides it. */
+export function cleanAnswers(a: Answers): Answers {
+  const out = Object.fromEntries(Object.entries(a).filter(([, v]) => v !== undefined && !(typeof v === "string" && !v.trim()))) as Answers;
+  if (!out.sex) {
+    delete out.height_cm;
+    delete out.weight_kg;
+  }
+  if (looksHidden(out)) delete out.look;
+  return out;
+}
+
+/** Every look is offered to everyone; sex only decides which comes first. */
+export function lookOrder(sex: Sex | undefined) {
+  const order: Look[] = sex === "female" ? ["hourglass", "athletic", "strong", "vtaper", "none"] : ["vtaper", "athletic", "strong", "hourglass", "none"];
+  return order.map((id) => LOOKS.find((l) => l.id === id)!);
+}
+
+/** The fixed tips shown once a look is chosen. The only computed figure is half the height. */
+export function tipsFor(a: Answers): { text: string; basis: string }[] {
+  const look = LOOKS.find((l) => l.id === a.look);
+  if (!look?.how || looksHidden(a)) return [];
+  const tips = [{ text: look.how, basis: "Training principle" }];
+  const bmi = a.height_cm && a.weight_kg ? a.weight_kg / (a.height_cm / 100) ** 2 : null;
+  if (bmi === null || bmi < 35) {
+    // NICE's waist-to-height advice is for adults with a BMI under 35.
+    const mine = a.height_cm ? `: under ${Number((a.height_cm / 2).toFixed(1))} cm for you` : "";
+    tips.push({
+      text: `For health, NICE advises adults with a BMI under 35 to keep their waist under half their height${mine}. Fat can’t be lost from the waist alone.`,
+      basis: "NICE health guidance and exercise science",
+    });
+  }
+  return tips;
+}
+
+const FIELD_STEP = {
+  name: "name", birth_year: "birth_year", sex: "sex", height_cm: "body", weight_kg: "body", goal: "goal", look: "look", injuries: "injuries", injury_note: "injuries",
+  experience: "experience", days: "days", session_minutes: "minutes", equipment: "equipment", diet: "diet", allergies: "allergies", allergy_note: "allergies",
+  dislikes: "allergies", meals: "meals", cuisine: "cuisine",
+} as const satisfies Partial<Record<keyof Answers, StepId>>; // the health results are deliberately not here
+const LISTS = ["injuries", "equipment", "allergies", "days"];
+
+/** Checks a value Via heard in a typed message, by the same rules as the buttons. Null means it is not offered. */
+export function suggestion(field: string, value: unknown, a: Answers, year: number): { step: StepId; patch: Answers; label: string } | null {
+  if (!Object.hasOwn(FIELD_STEP, field)) return null;
+  const key = field as keyof typeof FIELD_STEP;
+  const step: StepId = FIELD_STEP[key];
+  const patch = { [key]: value } as Answers;
+  const done = (label: string) => ({ step, patch, label });
+  const number = typeof value === "number" && Number.isFinite(value) ? value : undefined;
+  if (key === "name" || key === "injury_note" || key === "allergy_note" || key === "dislikes") {
+    if (typeof value !== "string" || !value.trim() || value.length > (key === "name" ? NAME_MAX : NOTE_MAX)) return null;
+    return done(`${{ name: "Name", injury_note: "Note on sore areas", allergy_note: "Other allergies", dislikes: "Dislikes" }[key]}: ${value}`);
+  }
+  // A year under 18 is passed on, so that the under-18 rule can act on it.
+  if (key === "birth_year") return number && Number.isInteger(number) && within(number, 1930, year) ? done(`Born: ${number}`) : null;
+  if (key === "height_cm") return within(number, 120, 230) ? done(`Height: ${number} cm`) : null;
+  if (key === "weight_kg") return within(number, 30, 250) ? done(`Weight: ${number} kg`) : null;
+  if (LISTS.includes(key) !== Array.isArray(value) || value === undefined) return null;
+  if (key === "look" && (looksHidden(a) || !oneOf(LOOKS, value))) return null;
+  if (key === "sex" && !oneOf(SEXES, value)) return null;
+  const after = { ...a, ...patch };
+  if (stepError(step, after, year) !== null) return null;
+  return done(`${SHORT[step]}: ${valueOf(step, after)}`);
+}
+
+/** The questions already passed on the way to `upTo`, which the chat shows above it. */
+export function pastSteps(upTo: StepId, a: Answers): StepId[] {
+  const steps = visibleSteps(a);
+  return steps.slice(0, Math.max(steps.indexOf(upTo), 0)).filter((s) => s !== "hello");
+}
+
+/** Where the chat goes after an earlier answer was changed: back to where the user was, unless the change left a gap. */
+export function afterEdit(edited: StepId, returnTo: StepId, a: Answers, year: number): { step: StepId; returnTo: StepId | null } {
+  if (edited === "sex" && a.sex && !a.weight_kg) return { step: "body", returnTo };
+  const steps = visibleSteps(a);
+  const at = (s: StepId) => ORDER.indexOf(s);
+  const target = steps.find((s) => at(s) >= at(returnTo)) ?? "review"; // the next one if that question is now hidden
+  const gap = firstUnanswered(a, year);
+  return gap && at(gap) < at(target) ? { step: gap, returnTo: target } : { step: target, returnTo: null };
 }

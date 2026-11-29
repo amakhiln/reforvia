@@ -81,12 +81,12 @@ input[type="number"] {
   .pop { animation: none; }
 }
 
-/* Setup with Via: questions slide in the way you are travelling, the route draws itself, and the end is celebrated. */
+/* Setup with Via: chat bubbles rise in, the route draws itself, and the end is celebrated. */
 @keyframes fade-in { from { opacity: 0; } }
-@keyframes slide-fwd { from { opacity: 0; transform: translateX(32px); } }
-@keyframes slide-back { from { opacity: 0; transform: translateX(-32px); } }
 @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
 @keyframes choice-in { from { opacity: 0; translate: 0 10px; } }
+@keyframes lit-in { from { opacity: 0; } }
+.look-lit { animation: lit-in 900ms 250ms ease-out backwards; }
 @keyframes check-in { from { opacity: 0; transform: scale(0.2) rotate(-60deg); } }
 @keyframes route-draw { from { stroke-dashoffset: 1; } }
 @keyframes route-stop { from { opacity: 0; transform: scale(0.2); } }
@@ -94,8 +94,6 @@ input[type="number"] {
   from { opacity: 1; transform: rotate(var(--turn)) translateX(24px) scale(1.2); }
   to { opacity: 0; transform: rotate(var(--turn)) translateX(var(--far)) scale(0.3); }
 }
-.step-fwd { animation: slide-fwd 420ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-.step-back { animation: slide-back 420ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 .rise { animation: rise 460ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
 .choice-in { animation: choice-in 380ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
 .check-in { animation: check-in 260ms cubic-bezier(0.16, 1, 0.3, 1); }
@@ -149,8 +147,8 @@ input[type="number"] {
 @media (prefers-reduced-motion: reduce) {
   .via-limbs, .via-limbs * { animation: none !important; transition: none !important; }
   /* nothing travels: new content only fades in */
-  .step-fwd, .step-back, .rise, .choice-in { animation: fade-in 200ms ease-out backwards; animation-delay: 0ms !important; }
-  .check-in, .route-draw, .route-stop { animation: none; }
+  .rise, .choice-in { animation: fade-in 200ms ease-out backwards; animation-delay: 0ms !important; }
+  .check-in, .look-lit, .route-draw, .route-stop { animation: none; }
   .route-fill { transition: none; }
   .burst { display: none; }
 }

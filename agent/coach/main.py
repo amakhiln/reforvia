@@ -25,7 +25,7 @@ from pydantic import BaseModel, Field
 from .analyst import PushSend, build_analyst_graph, last_completed_week, make_web_push, run_weekly, service_client, summarise_user
 from .agents import AGENTS, AgentSpec
 from .auth import AuthError, authenticate
-from .cards import card_for, proposal_for
+from .cards import card_for, proposal_for, setup_event_for
 from .pending import load_pending, pending_block
 from .proposals import decide
 from .config import Settings
@@ -179,13 +179,13 @@ def create_app(
                 "coach_messages",
                 {"select": "role,content", "agent": f"eq.{spec.name}", "order": "created_at.desc", "limit": str(settings.history_messages)},
             )
-            reg = await sb.rpc("agent_register_message", {"p_day": today.isoformat(), "p_limit": settings.daily_message_limit})
+            via = spec.name == "via"  # counted apart, so setup never uses up the Coach's messages
+            counter, limit = ("agent_register_via_message", settings.via_daily_limit) if via else ("agent_register_message", settings.daily_message_limit)
+            reg = await sb.rpc(counter, {"p_day": today.isoformat(), "p_limit": limit})
             row = reg[0] if isinstance(reg, list) and reg else reg
             if not row or not row.get("allowed"):
-                return JSONResponse(
-                    {"error": f"You've reached today's limit of {settings.daily_message_limit} coach messages. It resets tomorrow."},
-                    status_code=429,
-                )
+                reached = "That's today's limit for questions to Via. The buttons still work." if via else f"You've reached today's limit of {limit} coach messages. It resets tomorrow."
+                return JSONResponse({"error": reached}, status_code=429)
         except SupabaseError as exc:
             log.warning("database error before chat: %s", exc)
             return JSONResponse({"error": "The coach couldn't reach your data. Try again in a moment."}, status_code=502)
@@ -243,6 +243,9 @@ def create_app(
                                 proposal = proposal_for(text)
                                 if proposal:
                                     yield _sse({"type": "CUSTOM", "name": "proposal", "value": proposal})
+                                setup = setup_event_for(msg.name or "", text) if spec.name == "via" else None
+                                if setup:
+                                    yield _sse({"type": "CUSTOM", "name": setup[0], "value": setup[1]})
                         continue
                     chunk, meta = payload
                     if meta.get("langgraph_node") != "agent":
