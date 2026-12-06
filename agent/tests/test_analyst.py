@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from coach import auth
-from coach.analyst import last_completed_week, split_summary
+from coach.analyst import review_week_start, split_summary
 from coach.config import Settings
 from coach.main import create_app
 from tests.fakes import FakeSupabase, ScriptedModel
@@ -39,11 +39,18 @@ async def call(app, path="/internal/weekly-run?wait=true", headers=None):
         return await c.post(path, headers=headers or {})
 
 
-def test_last_completed_week_is_the_previous_monday():
-    sun = datetime(2026, 11, 15, 10, 0, tzinfo=ZoneInfo("Asia/Kolkata"))
-    assert last_completed_week("Asia/Kolkata", sun) == date(2026, 11, 2)  # week of Nov 9 is still running
-    mon = datetime(2026, 11, 16, 0, 5, tzinfo=ZoneInfo("Asia/Kolkata"))
-    assert last_completed_week("Asia/Kolkata", mon) == date(2026, 11, 9)
+def test_the_review_covers_the_sunday_to_saturday_week_that_just_finished():
+    kolkata = ZoneInfo("Asia/Kolkata")
+    # Sunday 6 Dec, ten past midnight: Sunday 29 Nov to Saturday 5 Dec has just ended
+    assert review_week_start("Asia/Kolkata", datetime(2026, 12, 6, 0, 10, tzinfo=kolkata)) == date(2026, 11, 29)
+    # the same moment as the schedule sees it in UTC (Saturday 18:40)
+    assert review_week_start("Asia/Kolkata", datetime(2026, 12, 5, 18, 40, tzinfo=ZoneInfo("UTC"))) == date(2026, 11, 29)
+    # a minute earlier that week is not finished yet: the one before it is the latest
+    assert review_week_start("Asia/Kolkata", datetime(2026, 12, 5, 23, 59, tzinfo=kolkata)) == date(2026, 11, 22)
+    for day in (7, 8, 9, 10, 11, 12):  # Mon 7 Dec to Sat 12 Dec: still the same finished week
+        assert review_week_start("Asia/Kolkata", datetime(2026, 12, day, 15, 0, tzinfo=kolkata)) == date(2026, 11, 29)
+    assert review_week_start("Asia/Kolkata", datetime(2026, 12, 13, 0, 10, tzinfo=kolkata)) == date(2026, 12, 6)
+    assert review_week_start("Asia/Kolkata", datetime(2026, 12, 6, 0, 10, tzinfo=kolkata)).isoweekday() == 7  # always a Sunday
 
 
 def test_split_summary_strips_markdown_from_headline():
@@ -77,7 +84,7 @@ async def test_weekly_run_writes_summary_and_pushes():
     assert r.json()["created"] == 1 and r.json()["failed"] == 0
     (table, row), = [i for i in fake.inserted if i[0] == "weekly_summaries"]
     assert row["user_id"] == "user-1" and row["content"] == SUMMARY and row["stats"] == {**STATS, "targets": []}
-    assert row["week_start"] == last_completed_week("Asia/Kolkata").isoformat()
+    assert row["week_start"] == review_week_start("Asia/Kolkata").isoformat()
     assert sent and sent[0][1]["body"] == "Three sessions, volume up 25%" and sent[0][1]["url"] == "/summaries"
     # the model was given exactly the numbers from the database
     prompt = fake.model.seen[0]

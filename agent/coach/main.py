@@ -22,7 +22,7 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.errors import GraphRecursionError
 from pydantic import BaseModel, Field
 
-from .analyst import PushSend, build_analyst_graph, last_completed_week, make_web_push, run_weekly, service_client, summarise_user
+from .analyst import PushSend, build_analyst_graph, make_web_push, review_week_start, run_weekly, service_client, summarise_user
 from .agents import AGENTS, AgentSpec
 from .auth import AuthError, authenticate
 from .cards import card_for, proposal_for, setup_event_for
@@ -401,7 +401,7 @@ def create_app(
         except Exception:
             log.exception("could not build the analyst model")
             return JSONResponse({"error": "The model isn't configured (is OPENROUTER_API_KEY set?)."}, status_code=503)
-        week = last_completed_week(settings.analyst_tz)
+        week = review_week_start(settings.analyst_tz)
 
         async def job() -> dict[str, int]:
             return await run_weekly(settings, state["http"], analyst, week, get_push())
@@ -413,7 +413,7 @@ def create_app(
 
     @app.post("/summaries/generate")
     async def generate_mine(authorization: str | None = Header(default=None)):
-        """Lets a signed-in user create last week's summary now. One per week, so it cannot be spammed for cost."""
+        """Lets a signed-in user create the summary of the last finished week now. One per week, so it cannot be spammed for cost."""
         if settings.missing() or not settings.analyst_ready():
             return JSONResponse({"error": "Weekly summaries are not configured."}, status_code=503)
         client: httpx.AsyncClient = state["http"]
@@ -426,7 +426,7 @@ def create_app(
         except Exception:
             log.exception("could not build the analyst model")
             return JSONResponse({"error": "The model isn't configured (is OPENROUTER_API_KEY set?)."}, status_code=503)
-        week = last_completed_week(settings.analyst_tz)
+        week = review_week_start(settings.analyst_tz)
         try:
             status = await summarise_user(service_client(settings, client), analyst, user_id, week, get_push())
         except SupabaseError as exc:
