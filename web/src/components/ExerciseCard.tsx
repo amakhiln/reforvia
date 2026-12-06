@@ -9,6 +9,7 @@ import { SetRow, type SetValues } from "./SetRow";
 import { formatShortDate } from "@/lib/dates";
 import { formatKg, placeholderForSet, suggestNext } from "@/lib/progression";
 import { defaultRep } from "@/lib/repTarget";
+import { withRir } from "@/lib/rir";
 import type { PreviousSet, WorkoutExercise } from "@/lib/types";
 
 type Props = {
@@ -19,7 +20,7 @@ type Props = {
   onLogSet: (setNumber: number, v: SetValues) => Promise<void>;
   onEditSet: (setNumber: number, v: SetValues) => Promise<void>;
   onUnlogSet: (setNumber: number) => Promise<void>;
-  onRir: (rir: number | null) => Promise<void>;
+  onRir: (setNumber: number, rir: number | null) => Promise<void>;
   onToggleDone: () => Promise<void>;
   onNotes: (notes: string) => Promise<void>;
   edits: ExerciseEdits;
@@ -59,8 +60,8 @@ export function ExerciseCard(props: Props) {
       timed
         ? `${p.duration_sec ?? 0}s`
         : p.load_kg != null && p.load_kg > 0
-          ? `${formatKg(Number(p.load_kg))}×${p.reps ?? 0}`
-          : `${p.reps ?? 0} reps`,
+          ? withRir(`${formatKg(Number(p.load_kg))}×${p.reps ?? 0}`, p.rir)
+          : withRir(`${p.reps ?? 0} reps`, p.rir),
     );
     return `${parts.join(" · ")} (${formatShortDate(previous[0].performed_on)})`;
   }, [previous, timed]);
@@ -158,6 +159,7 @@ export function ExerciseCard(props: Props) {
                     onLog={(v) => props.onLogSet(n, v)}
                     onEditLogged={(v) => props.onEditSet(n, v)}
                     onUnlog={() => props.onUnlogSet(n)}
+                    onRir={(r) => props.onRir(n, r)}
                   />
                 );
               })}
@@ -170,30 +172,8 @@ export function ExerciseCard(props: Props) {
                 <PlusIcon className="size-4" /> Add set
               </button>
             )}
+            {!timed && <p className="mt-2 text-xs text-muted">RIR is reps in reserve: how many more reps you could have done. Most sets should finish with 1–3.</p>}
           </div>
-
-          {!timed && (
-            <div>
-              <p className="mb-2 tag text-muted">
-                Reps in reserve (last set)
-              </p>
-              <div className="flex gap-2" role="group" aria-label="Reps in reserve">
-                {[0, 1, 2, 3, 4].map((r) => (
-                  <button
-                    key={r}
-                    onClick={() => props.onRir(item.rir_last_set === r ? null : r)}
-                    aria-pressed={item.rir_last_set === r}
-                    className={`h-10 flex-1 rounded-lg font-mono text-sm font-semibold ${
-                      item.rir_last_set === r ? "bg-accent text-accent-ink" : "bg-surface-2 text-muted"
-                    }`}
-                  >
-                    {r === 4 ? "4+" : r}
-                  </button>
-                ))}
-              </div>
-              <p className="mt-1.5 text-xs text-muted">Most sets should finish with 1–3 left in the tank.</p>
-            </div>
-          )}
 
           <NotesField initial={item.notes ?? ""} onSave={props.onNotes} />
 

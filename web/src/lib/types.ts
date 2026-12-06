@@ -45,6 +45,7 @@ export type SetLog = {
   load_kg: number | null;
   reps: number | null;
   duration_sec: number | null;
+  rir: number | null; // reps in reserve: how many more reps the set had left
 };
 
 export type WorkoutExercise = {
@@ -87,7 +88,8 @@ export type PreviousSet = {
   reps: number | null;
   duration_sec: number | null;
   performed_on: string;
-  rir_last_set: number | null;
+  rir_last_set: number | null; // older app versions: one value for the exercise's last set
+  rir: number | null;
 };
 
 export type ExerciseHistoryRow = {
