@@ -49,6 +49,26 @@ async def test_get_recent_workouts_formats_sets_and_clamps_limit():
     assert fake.requests[-1].url.params["limit"] == "10"
 
 
+async def test_get_recent_workouts_includes_reps_in_reserve_for_each_set():
+    fake, cfg = make({"workouts": [{
+        "session_name": "Pull A", "performed_on": "2026-12-06", "finished_at": None,
+        "workout_exercises": [
+            {"sort_order": 0, "completed": False, "rir_last_set": None, "notes": None, "exercises": {"name": "Lat pulldown"},
+             "set_logs": [{"set_number": 1, "load_kg": 40, "reps": 10, "duration_sec": None, "rir": 3},
+                          {"set_number": 2, "load_kg": 40, "reps": 9, "duration_sec": None, "rir": 0},
+                          {"set_number": 3, "load_kg": 40, "reps": 8, "duration_sec": None, "rir": None}]},
+            # an exercise logged before sets had their own value keeps the old figure
+            {"sort_order": 1, "completed": True, "rir_last_set": 1, "notes": None, "exercises": {"name": "Hammer curl"},
+             "set_logs": [{"set_number": 1, "load_kg": 12, "reps": 12, "duration_sec": None, "rir": None}]},
+        ]}]})
+    ex = json.loads(await tools.get_recent_workouts.ainvoke({}, config=cfg))["workouts"][0]["exercises"]
+    assert ex[0]["sets"] == ["40kg x 10 (RIR 3)", "40kg x 9 (RIR 0)", "40kg x 8"] and "rir_last_set" not in ex[0]
+    assert ex[1]["sets"] == ["12kg x 12"] and ex[1]["rir_last_set"] == 1
+    select = next(r for r in fake.requests if r.url.path.endswith("/workouts")).url.params["select"]
+    assert "set_logs(set_number,load_kg,reps,duration_sec,rir)" in select
+    assert "RIR" in tools.get_recent_workouts.description  # the model is told what the figure means
+
+
 async def test_find_exercise_sanitises_filter_characters():
     fake, cfg = make({"exercises": [{"name": "Lat pulldown", "main_muscles": "Lats", "purpose": "x"}]})
     await tools.find_exercise.ainvoke({"query": "lat*,or=(id.eq.1)"}, config=cfg)

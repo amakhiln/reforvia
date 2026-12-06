@@ -57,7 +57,8 @@ def _fmt_set(s: dict[str, Any]) -> str:
         return f"{s['duration_sec']}s"
     load = _num(s.get("load_kg"))
     reps = s.get("reps")
-    return f"{load:g}kg x {reps}" if load else f"{reps} reps"
+    text = f"{load:g}kg x {reps}" if load else f"{reps} reps"
+    return f"{text} (RIR {s['rir']})" if s.get("rir") is not None else text
 
 
 def _json(data: Any) -> str:
@@ -112,13 +113,13 @@ async def get_my_plan(config: RunnableConfig) -> str:
 
 @tool
 async def get_recent_workouts(limit: int = 5, config: RunnableConfig = None) -> str:  # type: ignore[assignment]
-    """The user's most recent logged workouts with every set (load x reps), reps-in-reserve and notes, plus any days they marked as skipped. limit is 1-10."""
+    """The user's most recent logged workouts with every set (load x reps, and "(RIR n)" = reps in reserve, how many more reps that set had left, when recorded) and notes, plus any days they marked as skipped. limit is 1-10."""
     sb = _sb(config)
     n = max(1, min(int(limit), 10))
     rows = await sb.select(
         "workouts",
         {
-            "select": "session_name,performed_on,finished_at,workout_exercises(sort_order,completed,rir_last_set,notes,exercises(name),set_logs(set_number,load_kg,reps,duration_sec))",
+            "select": "session_name,performed_on,finished_at,workout_exercises(sort_order,completed,rir_last_set,notes,exercises(name),set_logs(set_number,load_kg,reps,duration_sec,rir))",
             "order": "performed_on.desc,started_at.desc",
             "limit": str(n),
         },
@@ -131,7 +132,8 @@ async def get_recent_workouts(limit: int = 5, config: RunnableConfig = None) -> 
             if not sets:
                 continue
             item: dict[str, Any] = {"exercise": we["exercises"]["name"], "sets": [_fmt_set(s) for s in sets]}
-            if we.get("rir_last_set") is not None:
+            # before sets had their own value there was one figure for the exercise's last set
+            if we.get("rir_last_set") is not None and not any(s.get("rir") is not None for s in sets):
                 item["rir_last_set"] = we["rir_last_set"]
             if we.get("notes"):
                 item["note"] = we["notes"]

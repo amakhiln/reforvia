@@ -182,11 +182,13 @@ export function WorkoutClient() {
     }
   };
 
-  const setRir = (item: WorkoutExercise) => async (rir: number | null) => {
-    patchItem(item.id, (it) => ({ ...it, rir_last_set: rir }));
-    const { error } = await getSupabase().from("workout_exercises").update({ rir_last_set: rir }).eq("id", item.id);
+  const setRir = (item: WorkoutExercise) => async (setNumber: number, rir: number | null) => {
+    const withValue = (value: number | null) => (it: WorkoutExercise) => ({ ...it, set_logs: it.set_logs.map((s) => (s.set_number === setNumber ? { ...s, rir: value } : s)) });
+    const before = item.set_logs.find((s) => s.set_number === setNumber)?.rir ?? null;
+    patchItem(item.id, withValue(rir));
+    const { error } = await getSupabase().from("set_logs").update({ rir }).eq("workout_exercise_id", item.id).eq("set_number", setNumber);
     if (error) {
-      patchItem(item.id, (it) => ({ ...it, rir_last_set: item.rir_last_set }));
+      patchItem(item.id, withValue(before));
       flash(`Couldn’t save RIR: ${msg(error)}`);
     }
   };

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { InlineSpinner } from "./AppShell";
 import { CheckIcon } from "./icons";
+import { RIR_CHOICES, rirLabel, toggleRir } from "@/lib/rir";
 import type { SetLog } from "@/lib/types";
 
 export type SetValues = { load: number | null; reps: number | null; duration: number | null };
@@ -16,6 +17,7 @@ type Props = {
   onLog: (values: SetValues) => Promise<void>;
   onEditLogged: (values: SetValues) => Promise<void>;
   onUnlog: () => Promise<void>;
+  onRir: (rir: number | null) => Promise<void>;
 };
 
 const toStr = (n: number | null | undefined) => (n == null ? "" : String(n));
@@ -26,7 +28,7 @@ const toNum = (s: string): number | null => {
   return Number.isFinite(n) && n >= 0 ? n : null;
 };
 
-export function SetRow({ setNumber, log, timed, timedUnit, placeholder, onLog, onEditLogged, onUnlog }: Props) {
+export function SetRow({ setNumber, log, timed, timedUnit, placeholder, onLog, onEditLogged, onUnlog, onRir }: Props) {
   const divisor = timedUnit === "min" ? 60 : 1;
   const [load, setLoad] = useState(toStr(log?.load_kg));
   const [reps, setReps] = useState(toStr(log?.reps));
@@ -92,59 +94,81 @@ export function SetRow({ setNumber, log, timed, timedUnit, placeholder, onLog, o
   const ring = invalid ? "border-danger" : "border-transparent";
 
   return (
-    <div className="flex items-center gap-2">
-      <span
-        className={`flex size-9 shrink-0 items-center justify-center rounded-full font-mono text-sm font-semibold ${
-          logged ? "bg-accent text-accent-ink" : "bg-surface-2 text-muted"
-        }`}
-      >
-        {setNumber}
-      </span>
+    <div>
+      <div className="flex items-center gap-2">
+        <span
+          className={`flex size-9 shrink-0 items-center justify-center rounded-full font-mono text-sm font-semibold ${
+            logged ? "bg-accent text-accent-ink" : "bg-surface-2 text-muted"
+          }`}
+        >
+          {setNumber}
+        </span>
 
-      {timed ? (
-        <input
-          inputMode="decimal"
-          aria-label={`Set ${setNumber} duration in ${timedUnit === "min" ? "minutes" : "seconds"}`}
-          placeholder={toStr(placeholder.reps) || (timedUnit === "min" ? "min" : "sec")}
-          value={dur}
-          onChange={(e) => setDur(e.target.value)}
-          onBlur={blurSave}
-          className={`${field} ${ring}`}
-        />
-      ) : (
-        <>
+        {timed ? (
           <input
             inputMode="decimal"
-            aria-label={`Set ${setNumber} load in kilograms`}
-            placeholder={toStr(placeholder.load) || "kg"}
-            value={load}
-            onChange={(e) => setLoad(e.target.value)}
+            aria-label={`Set ${setNumber} duration in ${timedUnit === "min" ? "minutes" : "seconds"}`}
+            placeholder={toStr(placeholder.reps) || (timedUnit === "min" ? "min" : "sec")}
+            value={dur}
+            onChange={(e) => setDur(e.target.value)}
             onBlur={blurSave}
             className={`${field} ${ring}`}
           />
-          <input
-            inputMode="numeric"
-            aria-label={`Set ${setNumber} reps`}
-            placeholder={toStr(placeholder.reps) || "reps"}
-            value={reps}
-            onChange={(e) => setReps(e.target.value)}
-            onBlur={blurSave}
-            className={`${field} ${ring}`}
-          />
-        </>
-      )}
+        ) : (
+          <>
+            <input
+              inputMode="decimal"
+              aria-label={`Set ${setNumber} load in kilograms`}
+              placeholder={toStr(placeholder.load) || "kg"}
+              value={load}
+              onChange={(e) => setLoad(e.target.value)}
+              onBlur={blurSave}
+              className={`${field} ${ring}`}
+            />
+            <input
+              inputMode="numeric"
+              aria-label={`Set ${setNumber} reps`}
+              placeholder={toStr(placeholder.reps) || "reps"}
+              value={reps}
+              onChange={(e) => setReps(e.target.value)}
+              onBlur={blurSave}
+              className={`${field} ${ring}`}
+            />
+          </>
+        )}
 
-      <button
-        onClick={toggle}
-        disabled={busy}
-        aria-pressed={logged}
-        aria-label={logged ? `Undo set ${setNumber}` : `Log set ${setNumber}`}
-        className={`flex size-12 shrink-0 items-center justify-center rounded-xl ${
-          logged ? "bg-accent text-accent-ink pop" : "bg-surface-2 text-muted"
-        }`}
-      >
-        {busy ? <InlineSpinner /> : <CheckIcon />}
-      </button>
+        <button
+          onClick={toggle}
+          disabled={busy}
+          aria-pressed={logged}
+          aria-label={logged ? `Undo set ${setNumber}` : `Log set ${setNumber}`}
+          className={`flex size-12 shrink-0 items-center justify-center rounded-xl ${
+            logged ? "bg-accent text-accent-ink pop" : "bg-surface-2 text-muted"
+          }`}
+        >
+          {busy ? <InlineSpinner /> : <CheckIcon />}
+        </button>
+      </div>
+      {/* known only once the set is done, so it appears then; timed work has no reps to leave. Full width, so the buttons stay large. */}
+      {logged && !timed && (
+        <div role="group" aria-label={`Set ${setNumber} reps in reserve`} className="mt-1.5 flex items-center gap-1.5 pl-11">
+          <span aria-hidden className="tag shrink-0 pr-0.5 text-muted">
+            RIR
+          </span>
+          {RIR_CHOICES.map((r) => (
+            <button
+              key={r}
+              type="button"
+              onClick={() => void onRir(toggleRir(log?.rir ?? null, r))}
+              aria-pressed={log?.rir === r}
+              aria-label={`${r === RIR_CHOICES[RIR_CHOICES.length - 1] ? "4 or more" : r} reps in reserve`}
+              className={`h-9 min-w-0 flex-1 rounded-lg font-mono text-sm font-semibold ${log?.rir === r ? "bg-accent text-accent-ink" : "bg-surface-2 text-muted"}`}
+            >
+              {rirLabel(r)}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
