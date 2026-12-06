@@ -75,25 +75,25 @@ pytest                                   # no network or API key needed
 
 ## 4. Weekly reviews and notifications
 
-Every Monday morning an **Analyst** agent (a second LangGraph graph in `agent/coach/analyst.py`) writes each user a short review of the week that just ended. It has no tools: a SQL function hands it the week's numbers and it can only describe those. The review appears under **Progress → Weekly review**, and users who turned notifications on get a push.
+Just after midnight on Sunday (India time) an **Analyst** agent (a second LangGraph graph in `agent/coach/analyst.py`) writes each user a short review of the seven days, Sunday to Saturday, that just ended. Counting from Sunday puts every workout in exactly one review. `weekly_summaries.week_start` is that Sunday (reviews written before December 2026 start on a Monday). It has no tools: a SQL function hands it the week's numbers and it can only describe those. The review appears under **Progress → Weekly review**, and users who turned notifications on get a push.
 
 **One-time setup**
 
 1. Run `supabase/migrations/0006_summaries.sql`.
 2. Generate push keys: `npx web-push generate-vapid-keys`.
-3. On the Render service add: `SUPABASE_SECRET_KEY` (Project Settings → API; this key can read everyone's data, so it lives only on the server), `CRON_SECRET` (any long random string), `VAPID_PRIVATE_KEY` (the private key from step 2), `VAPID_SUBJECT` (e.g. `mailto:you@example.com`), and optionally `ANALYST_TZ` (default `UTC`; the blueprint sets `Asia/Kolkata`, which decides which week counts as "last week").
+3. On the Render service add: `SUPABASE_SECRET_KEY` (Project Settings → API; this key can read everyone's data, so it lives only on the server), `CRON_SECRET` (any long random string), `VAPID_PRIVATE_KEY` (the private key from step 2), `VAPID_SUBJECT` (e.g. `mailto:you@example.com`), and optionally `ANALYST_TZ` (default `UTC`; the blueprint sets `Asia/Kolkata`, which decides which week counts as "last week". It must match the time the job runs: the schedule below assumes `Asia/Kolkata`).
 4. In `web/.env.local` set `NEXT_PUBLIC_VAPID_PUBLIC_KEY` to the public key from step 2.
 5. Schedule it. In the Supabase SQL editor (enable **pg_cron** and **pg_net** under Database → Extensions first):
 
 ```sql
-select cron.schedule('weekly-review', '30 0 * * 1', $$
+select cron.schedule('weekly-review', '40 18 * * 6', $$
   select net.http_post(
     url := 'https://YOUR-SERVICE.onrender.com/internal/weekly-run',
     headers := '{"x-cron-secret": "YOUR_CRON_SECRET"}'::jsonb,
     timeout_milliseconds := 60000);
 $$);
 -- A second try 20 minutes later covers Render's cold start. It is harmless: anyone who already has a review is skipped.
-select cron.schedule('weekly-review-retry', '50 0 * * 1', $$
+select cron.schedule('weekly-review-retry', '0 19 * * 6', $$
   select net.http_post(
     url := 'https://YOUR-SERVICE.onrender.com/internal/weekly-run',
     headers := '{"x-cron-secret": "YOUR_CRON_SECRET"}'::jsonb,
@@ -101,13 +101,13 @@ select cron.schedule('weekly-review-retry', '50 0 * * 1', $$
 $$);
 ```
 
-`30 0 * * 1` is Monday 00:30 UTC, which is 06:00 in India. To test without waiting, open **Weekly review** in the app and tap *Create last week's review* (needs a logged workout last week).
+`40 18 * * 6` is Saturday 18:40 UTC, which is 00:10 on Sunday in India: ten minutes after the week ends, so the job never runs before midnight and picks the wrong week. To test without waiting, open **Weekly review** in the app and tap *Create last week's review* (needs a logged workout in the last finished week).
 
 **Notes**
 
 - Weeks with no logged workouts get no review, so nobody is nagged.
 - On iPhone, notifications only work after you add the app to your Home Screen (iOS 16.4+); the toggle explains this when it can't be enabled.
-- Reviews are created once per user per week; running the job again never duplicates or re-bills.
+- Reviews are created once per user per week; running the job again never duplicates or re-bills. A workout logged after a week's review is written is not in it.
 
 ## Exercise library (wger)
 

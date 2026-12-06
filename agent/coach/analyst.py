@@ -23,7 +23,7 @@ from .supa import SupabaseError, UserSupabase
 
 log = logging.getLogger("coach.analyst")
 
-ANALYST_PROMPT = """You write the short note at the top of the weekly training review in Reforvia, a personal workout tracker. You receive one JSON document with the user's numbers for one week (Monday to Sunday) and the week before.
+ANALYST_PROMPT = """You write the short note at the top of the weekly training review in Reforvia, a personal workout tracker. You receive one JSON document with the user's numbers for one week (the seven days from Sunday to Saturday) and the week before.
 
 The screen already shows, right below your note: sessions against plan, volume against last week, which days they trained, new personal bests, and next week's loads for each lift. Do not repeat any of that.
 
@@ -59,13 +59,16 @@ def _text(content: Any) -> str:
     return ""
 
 
-def last_completed_week(tz: str, now: datetime | None = None) -> date:
-    """Monday of the most recent fully finished Mon-Sun week in the given time zone."""
+def review_week_start(tz: str, now: datetime | None = None) -> date:
+    """The Sunday that starts the most recent fully finished Sunday-to-Saturday week, in the given time zone.
+
+    Reviews run at the start of Sunday, when Monday to Saturday has just ended; counting Sunday to Saturday puts every
+    workout in exactly one review. The week finishes at midnight, so run just after it, never just before."""
     try:
         today = (now or datetime.now(ZoneInfo(tz))).astimezone(ZoneInfo(tz)).date()
     except Exception:
         today = (now or datetime.utcnow()).date()
-    return today - timedelta(days=today.weekday() + 7)
+    return today - timedelta(days=today.isoweekday() % 7 + 7)
 
 
 def split_summary(text: str) -> tuple[str, str]:

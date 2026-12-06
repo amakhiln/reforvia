@@ -11,6 +11,7 @@ import { ViaPeek } from "@/components/via/ViaPeek";
 import { BellIcon } from "@/components/icons";
 import { COACH_URL, CoachHttpError, generateSummary } from "@/lib/coach";
 import { formatShortDate } from "@/lib/dates";
+import { reviewDue } from "@/lib/weekReview";
 import { disablePush, enablePush, pushState, type PushState } from "@/lib/push";
 import { getSupabase } from "@/lib/supabase/client";
 import type { WeeklySummary } from "@/lib/types";
@@ -65,6 +66,8 @@ export default function SummariesPage() {
   const [error, setError] = useState<string | null>(null);
   const [push, setPush] = useState<PushState | null>(null);
   const [busy, setBusy] = useState(false);
+  // the week whose review should exist by now but does not; the screen is kept alive, so the clock is read when it is drawn
+  const due = items ? reviewDue(items.map((s) => s.week_start), new Date()) : null;
 
   const load = useCallback(async () => {
     const sb = getSupabase();
@@ -118,7 +121,7 @@ export default function SummariesPage() {
   }
 
   return (
-    <AppShell title="Weekly review" subtitle="Written every Monday" backHref="/progress">
+    <AppShell title="Weekly review" subtitle="Written every Sunday at midnight" backHref="/progress">
       {error && (
         <div className="mb-4">
           <ErrorNotice message={error} />
@@ -147,24 +150,29 @@ export default function SummariesPage() {
         <EmptyState
           moment="emptyReviews"
           title="No reviews yet"
-          text="Your first review appears after a full week of logging. Once you’ve trained, you can also create last week’s review now."
-        >
-          {COACH_URL && (
-            <button
-              onClick={() => void generate()}
-              disabled={busy}
-              className="tag mt-4 inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-3 text-accent-ink disabled:opacity-50"
-            >
-              {busy ? (
-                <>
-                  <InlineSpinner /> Writing…
-                </>
-              ) : (
-                "Create last week’s review"
-              )}
-            </button>
-          )}
-        </EmptyState>
+          text="Your first review appears at midnight on Sunday, after a week of logging. Once you’ve trained, you can also create last week’s now."
+        />
+      )}
+
+      {items && due && COACH_URL && (
+        <div className="mb-4 rounded-2xl border border-line bg-surface p-4">
+          <p className="text-sm text-muted">
+            The review for <span className="font-semibold text-ink">{weekRange(due)}</span> isn’t written yet. It normally appears at midnight on Sunday.
+          </p>
+          <button
+            onClick={() => void generate()}
+            disabled={busy}
+            className="tag mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-accent px-4 py-3 text-accent-ink disabled:opacity-50"
+          >
+            {busy ? (
+              <>
+                <InlineSpinner /> Writing…
+              </>
+            ) : (
+              "Create last week’s review"
+            )}
+          </button>
+        </div>
       )}
 
       {items?.[0] && !items[0].read_at && <ViaPeek moment="review" face="happy" pose="open" size={56} className="mb-4" />}

@@ -3,7 +3,7 @@ import { formatCompact } from "@/lib/chartMath";
 import { formatKg } from "@/lib/progression";
 import { reasonLabel } from "@/lib/skips";
 import type { WeeklySummary } from "@/lib/types";
-import { weekCells, wins, type DayState } from "@/lib/weekReview";
+import { firstDayOf, weekCells, wins, type DayState } from "@/lib/weekReview";
 
 const LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
 const NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -31,7 +31,7 @@ function Panel({ title, children }: { title: string; children: React.ReactNode }
 export function WeekReview({ st }: { st: Stats }) {
   const delta =
     st.prev_volume_kg && st.volume_kg !== undefined ? Math.round(((st.volume_kg - st.prev_volume_kg) / st.prev_volume_kg) * 100) : null;
-  const cells = st.trained_days ? weekCells(st.trained_days, st.plan_days, st.missed_days, st.skipped_days) : null;
+  const cells = st.trained_days ? weekCells(st.trained_days, st.plan_days, st.missed_days, st.skipped_days, firstDayOf(st.week_start)) : null;
   const skipped = (st.skipped_sessions ?? []).map((k) => (k.reason ? `${k.session} (${reasonLabel(k.reason)?.toLowerCase()})` : k.session));
   const done = st.planned_done; // undefined on reviews written before planned and extra sessions were counted apart
   const planned = st.plan_days?.length ?? 0;
@@ -44,12 +44,12 @@ export function WeekReview({ st }: { st: Stats }) {
       {cells && (
         <Panel title="Training days">
           <ol className="grid grid-cols-7 gap-1.5">
-            {cells.map((c, i) => (
-              <li key={c.day} aria-label={`${NAMES[i]}: ${CELL[c.state].label}`} className="flex flex-col items-center gap-1.5">
+            {cells.map((c) => (
+              <li key={c.day} aria-label={`${NAMES[c.day - 1]}: ${CELL[c.state].label}`} className="flex flex-col items-center gap-1.5">
                 <span className={`flex size-9 items-center justify-center rounded-lg ${CELL[c.state].box}`}>
                   {c.state === "trained" || c.state === "extra" ? <CheckIcon className="size-4" /> : c.state === "skipped" ? <span aria-hidden>–</span> : null}
                 </span>
-                <span className="tag text-muted">{LETTERS[i]}</span>
+                <span className="tag text-muted">{LETTERS[c.day - 1]}</span>
               </li>
             ))}
           </ol>

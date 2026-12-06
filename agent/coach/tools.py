@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -285,7 +285,8 @@ async def get_weekly_review(config: RunnableConfig = None) -> str:  # type: igno
     trained, planned = st.get("trained_days") or [], st.get("plan_days") or []
     lifts = st.get("lifts") or []
     return _json({
-        "week_of": row["week_start"],
+        "week_of": row["week_start"],  # reviews now run Sunday to Saturday; older ones Monday to Sunday
+        "week_to": (date.fromisoformat(row["week_start"]) + timedelta(days=6)).isoformat(),
         "note": row["content"],
         "sessions": st.get("sessions"), "planned_sessions": st.get("planned_sessions"),
         # absent on reviews written before these were counted; 'sessions' then includes optional ones

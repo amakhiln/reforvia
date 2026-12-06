@@ -33,7 +33,7 @@ def cfg(sb):
 async def test_review_tool_reports_the_numbers_and_skipped_days():
     sb, fake = sb_for({"weekly_summaries": [REVIEW]})
     out = json.loads(await get_weekly_review.ainvoke({}, config=cfg(sb)))
-    assert out["week_of"] == "2026-11-16" and out["sessions"] == 4 and out["planned_sessions"] == 5
+    assert out["week_of"] == "2026-11-16" and out["week_to"] == "2026-11-22" and out["sessions"] == 4 and out["planned_sessions"] == 5
     assert out["days_trained"] == ["Monday", "Tuesday", "Thursday"] and out["planned_days_skipped"] == ["Friday"]
     assert out["new_bests"] == [{"exercise": "Lat pulldown", "est_1rm_kg_before": 66, "est_1rm_kg_now": 70}]
     assert out["next_week_loads"][0]["next_load_kg"] == 55

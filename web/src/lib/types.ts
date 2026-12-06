@@ -119,6 +119,7 @@ export type WeeklySummary = {
   content: string;
   read_at: string | null;
   stats: {
+    week_start?: string; // the first day of the week reviewed: a Sunday from December 2026, a Monday before
     sessions?: number;
     planned_sessions?: number;
     volume_kg?: number;
