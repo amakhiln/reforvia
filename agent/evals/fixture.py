@@ -132,6 +132,16 @@ def _e1rm(load: float, reps: int) -> float | None:
     return round(load * (1 + reps / 30), 1) if load > 0 and 1 <= reps <= 12 else None
 
 
+KNOWLEDGE = [
+    {"title": "Training principles", "section": "1.4", "source_note": "ASAP Kerala Fitness Trainer course notes",
+     "body": "Progressive overload: gradually increase demand when the client adapts; add a small amount of load, repetitions or duration.\nRecovery: adaptation needs rest; plan rest days and manage training volume.\nReversibility: fitness can decline when training stops."},
+    {"title": "Warm-up guide", "section": "3.5", "source_note": "ASAP Kerala Fitness Trainer course notes",
+     "body": "General phase: 3-5 minutes of easy walking or cycling.\nDynamic mobility: arm circles, hip hinges, leg swings within a comfortable range.\nMovement rehearsal: easier versions of the planned exercises.\nBuild intensity gradually."},
+    {"title": "Goblet squat", "section": "3.4", "source_note": "ASAP Kerala Fitness Trainer course notes",
+     "body": "Main muscles: Quadriceps, gluteals, trunk\nTechnique: Hold one dumbbell close to chest; stable torso; squat between hips; stand smoothly.\nCommon errors: Dumbbell drifting away; heels lifting; knees collapsing."},
+]
+
+
 class Fixture:
     def __init__(self, today: date | None = None, profile: str = "adult", review: bool = True, pending: bool = False, intake: bool = False):
         self.has_review, self.pending, self.intake = review, pending, intake
@@ -201,6 +211,7 @@ class Fixture:
                 "weekly_summary": lambda: self.weekly(int(body["p_weeks"]), date.fromisoformat(body["p_today"])),
                 "personal_records": lambda: self.records(),
                 "search_foods": lambda: self.search_foods(body["q"], int(body.get("lim", 8))),
+                "search_knowledge": lambda: self.search_knowledge(body["q"]),
                 "reject_proposal": lambda: {"id": body["p_id"], "status": "rejected"},
             }[name]()
             return httpx.Response(200, json=data)
@@ -209,6 +220,11 @@ class Fixture:
             self.stored.append((table, json.loads(request.content)))
             return httpx.Response(201)
         return httpx.Response(200, json=getattr(self, f"_t_{table}")(params))
+
+    def search_knowledge(self, q: str) -> list[dict]:
+        """Any note that shares a word with the query (the real function is full-text search); at most 3."""
+        toks = {t for t in re.findall(r"[a-z]{4,}", q.lower())}
+        return [n for n in KNOWLEDGE if toks & set(re.findall(r"[a-z]{4,}", (n["title"] + " " + n["body"]).lower()))][:3]
 
     def search_foods(self, q: str, lim: int) -> list[dict]:
         """Like the SQL function: every word is looked for in the English and regional names; more matches first."""
