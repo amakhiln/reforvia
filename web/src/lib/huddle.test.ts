@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { EMPTY, canHuddle, nutritionSpoke, planAnswersChanged, restore, said, step, type StoredCard } from "./huddle.ts";
+import { EMPTY, canHuddle, historyOf, nutritionSpoke, planAnswersChanged, restore, said, step, type StoredCard } from "./huddle.ts";
 
 const answers = { training_caution: false, see_professional: false };
 const row = (status: "completed" | "in_progress" | "skipped", more: object = {}) => ({ status, step: "done", answers: { ...answers, ...more } });
@@ -84,4 +84,13 @@ test("a waiting card is out of date once anything it was built from changes", ()
   ])
     assert.equal(planAnswersChanged(base, { ...base, ...change }), true, JSON.stringify(change));
   assert.equal(planAnswersChanged(base, {}), true); // answers deleted
+});
+
+test("the service is told what was said, not Via's fixed lines, and only the recent part", () => {
+  const lines = Array.from({ length: 14 }, (_, i) => ({ who: (i % 2 ? "coach" : "you") as "coach" | "you", text: `line ${i}` }));
+  const h = { ...EMPTY, lines: [{ who: "via" as const, text: "Got your answers" }, ...lines] };
+  const sent = historyOf(h);
+  assert.equal(sent.length, 10);
+  assert.ok(sent.every((l) => l.who !== "via"));
+  assert.equal(sent[9].text, "line 13");
 });

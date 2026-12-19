@@ -187,3 +187,35 @@ async def test_other_proposals_still_expire_in_30_minutes():
     sb = UserSupabase("https://x.supabase.co", "pub", "good-token", fake.client())
     card = await create_proposal(sb, "user-1", "plan_change", {}, "s", [])
     assert datetime.fromisoformat(card["expires_at"]) - datetime.now(timezone.utc) <= timedelta(minutes=30)
+
+
+# ---- intent: a question gets an answer, not a card
+async def test_a_question_to_the_coach_leaves_the_card_and_costs_one_turn():
+    card = await card_row()
+    app, fake, _ = setup([tool("CoachChange", message="Squats train the legs hardest.", intent="answer")], card=card)
+    events = parse((await post(app, f"/huddle/{OLD_ID}/message", {"to": "coach", "message": "why squats?"})).text)
+    assert [x["who"] for x in custom(events, "line")] == ["coach"] and custom(events, "proposal") == [] and stored(fake) == []
+    assert events[-1]["type"] == "RUN_FINISHED" and turns(fake) == [1]
+
+
+async def test_a_typed_question_before_any_plan_is_answered_first():
+    app, fake, model = setup([tool("CoachTalk", message="Four days suits you.", intent="talk")])
+    events = parse((await post(app, "/huddle", {"message": "is four days too many?"})).text)
+    assert [x["who"] for x in custom(events, "line")] == ["coach", "via"] and custom(events, "proposal") == [] and stored(fake) == []
+    assert turns(fake) == [1] and model.cursor == 1 and events[-1]["type"] == "RUN_FINISHED"
+
+
+async def test_a_typed_wish_to_build_goes_straight_on_and_is_counted_in_full():
+    app, fake, model = setup([tool("CoachTalk", message="ok", intent="build"), PICK, FINE])
+    events = parse((await post(app, "/huddle", {"message": "I prefer mornings, just build it"})).text)
+    assert len(custom(events, "proposal")) == 1 and turns(fake) == [1, 3] and model.cursor == 3
+    assert "I prefer mornings" in model.seen[1][1].content
+
+
+async def test_go_skips_the_intent_read_and_the_limit_still_applies():
+    app, fake, model = setup([PICK, FINE])
+    events = parse((await post(app, "/huddle", {"go": True, "message": "no lunges", "history": [{"who": "coach", "text": "Noted."}]})).text)
+    assert len(custom(events, "proposal")) == 1 and turns(fake) == [3] and model.cursor == 2
+    assert "no lunges" in model.seen[0][1].content
+    capped, _, model2 = setup([PICK, FINE], allowed=False)
+    assert (await post(capped, "/huddle", {"message": "hello there"})).status_code == 429 and model2.cursor == 0

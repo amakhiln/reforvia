@@ -174,7 +174,7 @@ async def test_revise_days_rebuilds():
     for bad in ([1], [1, 1], [0, 3], [1, 2, 3, 4, 5, 6, 7]):
         model = ScriptedModel(script=[tool("CoachChange", message="ok", days=bad, session_minutes=50)], seen=[])
         same = plan_of(await run(revise(model, context(), old, "coach", "change")))
-        assert same["sessions"] == old["sessions"]
+        assert same is None  # invalid days or minutes change nothing, so there is no new card
 
 
 async def test_revise_keeps_earlier_choices_and_applies_new_ones():
@@ -231,7 +231,9 @@ async def test_graph_routes(script, ctx_gate, path):
 async def test_graph_routes_after_the_card():
     old = await card()
     for to, step, path in (
-        ("coach", tool("CoachChange", message="ok"), ["coach_change", "targets", "finalize"]),
+        ("coach", tool("CoachChange", message="ok", sets={"1.0": 5}), ["coach_change", "targets", "finalize"]),
+        ("coach", tool("CoachChange", message="ok"), ["coach_change"]),  # nothing differs: no card
+        ("coach", tool("CoachChange", message="why?", intent="answer", sets={"1.0": 5}), ["coach_change"]),
         ("nutrition", tool("NutritionReply", message="ok"), ["nutrition_reply"]),
     ):
         graph = build_huddle_graph(ScriptedModel(script=[step], seen=[]))
@@ -263,8 +265,62 @@ async def test_a_card_someone_wrote_themselves_cannot_swell_the_prompt():
     events = await run(revise(model, context(), forged, "nutrition", "food?"))
     prompt = model.seen[0][1].content
     assert len(prompt) < 12_000 and "X" * 501 not in prompt and "no daily targets" in prompt and speakers(events) == ["nutrition"]
-    model = ScriptedModel(script=[tool("CoachChange", message="ok")], seen=[])
+    swap = tool("CoachChange", message="ok", sets={"1.0": 5})
+    model = ScriptedModel(script=[swap], seen=[])
     new = plan_of(await run(revise(model, context(), {**forged, "transcript": "junk"}, "coach", "hi")))
     assert new["transcript"][0] == {"who": "you", "text": "hi"}
-    again = plan_of(await run(revise(ScriptedModel(script=[tool("CoachChange", message="ok")], seen=[]), context(), forged, "coach", "hi")))
+    again = plan_of(await run(revise(ScriptedModel(script=[swap], seen=[]), context(), forged, "coach", "hi")))
     assert all(len(x["text"]) <= 500 and x["who"] in ("via", "coach", "nutrition", "you") for x in again["transcript"])
+
+
+# ---- intent: only a clear change makes a new card; the rest is conversation
+async def test_questions_and_vague_requests_leave_the_card_alone():
+    old = await card()
+    for reply in (tool("CoachChange", message="Squats load the legs hardest.", intent="answer", sets={"1.0": 5}),
+                  tool("CoachChange", message="Easier how: fewer sets, or lighter days?", intent="clarify", days=[1, 3]),
+                  tool("CoachChange", message="Fine as it is.")):  # no intent given and nothing differs
+        events = await run(revise(ScriptedModel(script=[reply], seen=[]), context(), old, "coach", "why squats?"))
+        assert plan_of(events) is None and speakers(events) == ["coach"]
+
+
+async def test_a_clear_change_still_makes_a_card():
+    old = await card()
+    events = await run(revise(ScriptedModel(script=[tool("CoachChange", message="Done.", intent="change", sets={"1.0": 5})], seen=[]),
+                              context(), old, "coach", "more sets on bench"))
+    assert plan_of(events)["sessions"][0]["exercises"][0]["planned_sets"] == 5
+
+
+async def test_the_apps_own_history_is_what_the_coach_hears():
+    old = await card()
+    model = ScriptedModel(script=[tool("CoachChange", message="Which part?", intent="clarify")], seen=[])
+    history = [{"who": "coach", "text": "Want it easier?"}, {"who": "stranger", "text": "x"}, {"who": "you", "text": "X" * 900}]
+    await run(revise(model, context(), old, "coach", "yes", history))
+    prompt = model.seen[0][1].content
+    assert "Want it easier?" in prompt and "stranger" not in prompt and "X" * 501 not in prompt
+
+
+# ---- before any plan
+async def test_talk_answers_and_waits_or_says_build():
+    from coach.huddle import talk
+
+    model = ScriptedModel(script=[tool("CoachTalk", message="Four days is fine for you.", intent="talk")], seen=[])
+    events = await run(talk(model, context(), "is four days too many?"))
+    assert [e[1] for e in events if e[0] == "intent"] == ["talk"] and speakers(events) == ["coach", "via"] and plan_of(events) is None
+    model = ScriptedModel(script=[tool("CoachTalk", message="ok", intent="build")], seen=[])
+    events = await run(talk(model, context(), "I like mornings, just build it", [{"who": "coach", "text": "hi"}]))
+    assert [e[1] for e in events if e[0] == "intent"] == ["build"] and lines(events) == [] and plan_of(events) is None
+    assert "hi" in model.seen[0][1].content
+
+
+async def test_opening_after_talk_carries_what_was_said():
+    model = ScriptedModel(script=[PICK, FINE], seen=[])
+    heard = [{"who": "you", "text": "I dislike lunges"}, {"who": "coach", "text": "Noted."}]
+    events = await run(open_huddle(model, context(), heard))
+    assert "I dislike lunges" in model.seen[0][1].content and plan_of(events)["transcript"][0] == heard[0]
+
+
+async def test_talk_respects_the_gate():
+    from coach.huddle import talk
+
+    with pytest.raises(HuddleError):
+        await run(talk(ScriptedModel(script=[], seen=[]), context("see_doctor"), "hi"))

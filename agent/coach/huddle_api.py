@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 
 from .auth import AuthError, authenticate
 from .config import Settings
-from .huddle import ASK_PRO, DOCTOR, MESSAGE_MAX, SETUP, Context, HuddleError, gate, open_huddle, revise
+from .huddle import ASK_PRO, DOCTOR, MESSAGE_MAX, SETUP, Context, HuddleError, gate, open_huddle, revise, talk
 from .pending import supersede
 from .pool import POOL
 from .proposals import create_proposal
@@ -34,13 +34,22 @@ LIMIT = "That's today's limit for plan huddles. It resets tomorrow."
 OPENING_TURNS = {"full": 3, "coach_only": 1}  # the most agent turns an opening can use
 
 
+class Heard(BaseModel):
+    who: str = Field(max_length=16)
+    text: str = Field(max_length=MESSAGE_MAX)
+
+
 class HuddleIn(BaseModel):
     tz: str | None = Field(default=None, max_length=64)
+    # Before any plan: a typed message is read for intent (a question is answered first); go skips that and builds now.
+    message: str | None = Field(default=None, max_length=MESSAGE_MAX)
+    go: bool = False
+    history: list[Heard] = Field(default_factory=list, max_length=12)  # what the app has on screen, so the Coach remembers it
 
 
 class HuddleMessage(HuddleIn):
     to: Literal["coach", "nutrition"]
-    message: str = Field(min_length=1, max_length=MESSAGE_MAX)
+    message: str = Field(min_length=1, max_length=MESSAGE_MAX)  # type: ignore[assignment]
 
 
 def _today(tz: str | None) -> date:
@@ -131,20 +140,41 @@ def huddle_router(settings: Settings, limiter: SlidingWindow, http: Callable[[],
                 return _error(409, DOCTOR if ctx.gate == "see_doctor" else SETUP, gate=ctx.gate)
             if isinstance(body, HuddleMessage) and body.to == "nutrition" and ctx.gate == "coach_only":
                 return _error(409, ASK_PRO, gate=ctx.gate)
-            turns = 1 if card else OPENING_TURNS[ctx.gate] if _possible(ctx) else 0  # a week that cannot be built calls no model
-            if turns:
+            async def register(turns: int) -> bool:
                 reg = await sb.rpc("agent_register_huddle_turns", {"p_day": today.isoformat(), "p_turns": turns, "p_limit": settings.huddle_daily_limit})
                 row = reg[0] if isinstance(reg, list) and reg else reg
-                if not row or not row.get("allowed"):
-                    return _error(429, LIMIT)
+                return bool(row and row.get("allowed"))
+
+            asking = bool(body.message and body.message.strip()) and not body.go and not card  # a typed message before any plan
+            turns = 1 if card or asking else OPENING_TURNS[ctx.gate] if _possible(ctx) else 0  # a week that cannot be built calls no model
+            if turns and not await register(turns):
+                return _error(429, LIMIT)
         except SupabaseError as exc:
             log.warning("database error before the huddle: %s", exc)
             return _error(502, "The huddle couldn't reach your data. Try again in a moment.")
 
+        heard = [h.model_dump() for h in body.history]
+        said = (body.message or "").strip()
+
+        async def talk_then_build() -> AsyncIterator[tuple]:
+            wants_plan = False
+            async for event in talk(llm, ctx, said, heard):
+                if event[0] == "intent":
+                    wants_plan = event[1] == "build"
+                else:
+                    yield event
+            if wants_plan:  # the opening's own turns are counted now; the talk turn was counted already
+                if _possible(ctx) and not await register(OPENING_TURNS[ctx.gate]):  # a week that cannot be built calls no model
+                    raise HuddleError(LIMIT)
+                async for event in open_huddle(llm, ctx, [*heard, {"who": "you", "text": said}]):
+                    yield event
+
         if card and isinstance(body, HuddleMessage):
-            events = revise(llm, ctx, card["payload"], body.to, body.message)
+            events = revise(llm, ctx, card["payload"], body.to, body.message, heard)
+        elif asking:
+            events = talk_then_build()
         else:
-            events = open_huddle(llm, ctx)
+            events = open_huddle(llm, ctx, [*heard, {"who": "you", "text": said}] if said else heard)
 
         async def stream() -> AsyncIterator[str]:
             yield ":" + " " * 2048 + "\n\n"  # padding so any proxy in the path starts passing bytes through at once

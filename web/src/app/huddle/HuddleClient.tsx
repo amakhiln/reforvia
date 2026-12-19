@@ -11,7 +11,7 @@ import { Composer } from "@/components/intake/Composer";
 import { ProposalCard } from "@/components/ProposalCard";
 import { ViaPeek } from "@/components/via/ViaPeek";
 import { COACH_URL, CoachHttpError, decideProposal, pingCoach, streamService } from "@/lib/coach";
-import { EMPTY, canHuddle, nutritionSpoke, restore, said, step, type Huddle, type StoredCard } from "@/lib/huddle";
+import { EMPTY, canHuddle, historyOf, nutritionSpoke, restore, said, step, type Huddle, type StoredCard } from "@/lib/huddle";
 import type { IntakeRow } from "@/lib/intake";
 import { getSupabase } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -20,8 +20,9 @@ const msg = (e: unknown) => (e instanceof Error ? e.message : ((e as { message?:
 const RECIPIENTS = ["coach", "nutrition"] as const;
 type To = (typeof RECIPIENTS)[number];
 type Ask = { to: To; message: string };
-/** One thing the user started: the opening huddle (no ask) or a message, and the thread as it stood before. */
-type Attempt = { before: Huddle; ask?: Ask };
+/** One thing the user started, and the thread as it stood before. With no card yet it is the opening (`go`: build the plan now),
+ * or a typed message the Coach reads for intent (`talk`); after the card it is a message to an agent (`ask`). */
+type Attempt = { before: Huddle; ask?: Ask; talk?: string; go?: boolean };
 
 export function HuddleClient() {
   const router = useRouter();
@@ -84,13 +85,14 @@ export function HuddleClient() {
     running.current = control;
     setBusy(true);
     setFailed(null);
-    const { before, ask } = attempt;
-    setHuddle(ask ? said(before, ask.message) : EMPTY);
+    const { before, ask, talk, go } = attempt;
+    setHuddle(ask ? said(before, ask.message) : talk ? said(before, talk) : before);
     const fail = (message: string) => setFailed({ message, attempt });
     try {
       const path = ask ? `/huddle/${before.card!.id}/message` : "/huddle";
+      const body = ask ? { ...ask, history: historyOf(before) } : { go, message: talk, history: historyOf(before) };
       let ended = false;
-      for await (const e of streamService(path, ask ?? {}, control.signal)) {
+      for await (const e of streamService(path, body, control.signal)) {
         if (control.signal.aborted) return;
         setHuddle((h) => step(h, e));
         if (e.type === "error") fail(e.message);
@@ -173,18 +175,9 @@ export function HuddleClient() {
           {/* one Via on the screen; her words are in the thread whether or not she is drawn */}
           <ViaPeek face={huddle.thinking ? "thinking" : "idle"} size={64} className="justify-center" />
           {empty && !busy && !failed && (
-            <div className="space-y-4 text-center">
-              <p className="text-sm text-muted">
-                The Coach and the Nutrition guide will build a week from your setup answers. Nothing changes until you approve it.
-              </p>
-              {COACH_URL ? (
-                <button type="button" onClick={() => void run({ before: EMPTY })} className={main}>
-                  Start the huddle
-                </button>
-              ) : (
-                <p className="rounded-2xl bg-surface p-4 text-sm">The coach service isn’t set up for this app yet.</p>
-              )}
-            </div>
+            <p className="text-center text-sm text-muted">
+              The Coach and the Nutrition guide will build a week from your setup answers. Nothing changes until you approve it.
+            </p>
           )}
 
           <div role="log" aria-label="Huddle" className="flex flex-col gap-3">
@@ -204,6 +197,26 @@ export function HuddleClient() {
 
           {failed && !busy && (
             <ErrorNotice message={failed.message} onRetry={() => void run(failed.attempt)} via={false} />
+          )}
+
+          {!card && !busy && !failed && (
+            <div className="space-y-3 pt-1">
+              {COACH_URL ? (
+                <>
+                  <button type="button" onClick={() => void run({ before: huddle, go: true })} className={main}>
+                    {empty ? "Build my plan now" : "Go ahead, build my plan"}
+                  </button>
+                  <Composer
+                    busy={false}
+                    to="the Coach"
+                    placeholder={empty ? "Or ask the Coach something first…" : "Ask the Coach…"}
+                    onSend={(message) => void run({ before: huddle, talk: message })}
+                  />
+                </>
+              ) : (
+                <p className="rounded-2xl bg-surface p-4 text-center text-sm">The coach service isn’t set up for this app yet.</p>
+              )}
+            </div>
           )}
 
           {card && !open && !busy && card.status !== "applied" && (
