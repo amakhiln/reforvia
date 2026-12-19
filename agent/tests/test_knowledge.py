@@ -35,10 +35,10 @@ def docx(tmp_path, *body):
 async def test_search_knowledge_returns_notes_with_source_and_handles_no_match():
     c, fake = cfg({"rpc/search_knowledge": [NOTE]})
     out = json.loads(await search_knowledge.ainvoke({"query": "warm up"}, config=c))
-    assert out["notes"] == [{"title": "Warm-up guide", "section": "3.5", "text": NOTE["body"]}] and out["source"] == "ASAP course notes"
+    assert out["notes"] == [{"title": "Warm-up guide", "section": "3.5", "text": NOTE["body"]}] and "source" not in out
     assert fake.rpc_calls == [("search_knowledge", {"q": "warm up", "lim": 3})]
     c, _ = cfg({"rpc/search_knowledge": []})
-    assert "Nothing in the course notes" in json.loads(await search_knowledge.ainvoke({"query": "zzz"}, config=c))["message"]
+    assert "No match" in json.loads(await search_knowledge.ainvoke({"query": "zzz"}, config=c))["message"]
 
 
 def test_only_the_coach_gets_the_tool_and_the_prompt_keeps_the_log_first():

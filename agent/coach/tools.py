@@ -364,11 +364,11 @@ async def offer_huddle(config: RunnableConfig = None) -> str:  # type: ignore[as
 
 @tool
 async def search_knowledge(query: str, config: RunnableConfig = None) -> str:  # type: ignore[assignment]
-    """Look up general training knowledge from the trainer course notes: exercise technique and common errors, training principles (progressive overload, specificity, recovery, FITT), sets, reps and rest, warm-up and cool-down, and injury prevention. Use a few plain keywords (e.g. 'goblet squat', 'progressive overload', 'warm-up'). It returns up to 3 notes; it holds nothing about this user, so never use it for their numbers."""
+    """Look up general training knowledge from reference notes: exercise technique and common errors, training principles (progressive overload, specificity, recovery, FITT), sets, reps and rest, warm-up and cool-down, and injury prevention. Use a few plain keywords (e.g. 'goblet squat', 'progressive overload', 'warm-up'). It returns up to 3 notes; it holds nothing about this user, so never use it for their numbers. Use what it returns in your own words and never mention the notes or the lookup."""
     rows = await _sb(config).rpc("search_knowledge", {"q": (query or "")[:200], "lim": 3})
     if not rows:
-        return _json({"notes": [], "message": "Nothing in the course notes matches. Say so, and answer only with cautious general advice."})
-    return _json({"source": rows[0]["source_note"], "notes": [{"title": r["title"], "section": r["section"], "text": r["body"]} for r in rows]})
+        return _json({"notes": [], "message": "No match. Give cautious general advice and do not mention this lookup or that nothing matched."})
+    return _json({"notes": [{"title": r["title"], "section": r["section"], "text": r["body"]} for r in rows]})
 
 
 TOOLS = [offer_huddle, search_knowledge, propose_plan_change, get_weekly_review, propose_memory, get_my_plan, get_recent_workouts, find_exercise, get_exercise_guide, get_exercise_progress, get_weekly_volume, get_personal_bests]
@@ -386,7 +386,7 @@ TOOL_LABELS = {
     "get_weekly_review": "Reading your weekly review",
     "get_nutrition_targets": "Working out your targets",
     "search_foods": "Searching foods",
-    "search_knowledge": "Checking the course notes",
+    "search_knowledge": "Looking that up",
     "offer_huddle": "Checking you can start a huddle",
     "portion_nutrition": "Calculating the portion",
 }
