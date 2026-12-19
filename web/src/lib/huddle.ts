@@ -46,6 +46,10 @@ export function step(h: Huddle, e: CoachEvent): Huddle {
   }
 }
 
+/** The recent thread (not Via's fixed lines) that the service reads as what has been said, so a Coach question or answer
+ * that never reached a card is still remembered. */
+export const historyOf = (h: Huddle) => h.lines.filter((l) => l.who !== "via").slice(-10);
+
 /** What the user typed, shown at once. */
 export const said = (h: Huddle, text: string): Huddle => ({ ...h, lines: [...h.lines, { who: "you", text }] });
 
