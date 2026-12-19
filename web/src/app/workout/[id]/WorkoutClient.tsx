@@ -15,6 +15,7 @@ import { defaultRep, replacementPatch } from "@/lib/repTarget";
 import { localISO } from "@/lib/dates";
 import { newBest, type Finish } from "@/lib/viaMoments";
 import { defaultRestSeconds } from "@/lib/progression";
+import { finishesExercise } from "@/lib/rir";
 import { getSupabase } from "@/lib/supabase/client";
 import { fetchBundle, takeBundle, type WorkoutBundle } from "@/lib/workoutBundle";
 import type { PreviousSet, SetLog, Workout, WorkoutExercise } from "@/lib/types";
@@ -148,11 +149,7 @@ export function WorkoutClient() {
       const p = item.planned_exercises;
       const secs = defaultRestSeconds(p?.rep_min ?? null, p?.rep_max ?? null, p?.is_timed ?? false);
       setRest({ endsAt: Date.now() + secs * 1000, total: secs });
-      const done = await syncCompleted(item, logs);
-      if (done) {
-        flash(`${item.exercises.name} complete`, "success");
-        advanceFrom(item.id);
-      }
+      await syncCompleted(item, logs); // ticks the exercise; the card stays open so the last set's RIR can still be entered
     } catch (e) {
       flash(`Couldn’t save set: ${msg(e)}`);
     }
@@ -190,6 +187,9 @@ export function WorkoutClient() {
     if (error) {
       patchItem(item.id, withValue(before));
       flash(`Couldn’t save RIR: ${msg(error)}`);
+    } else if (rir !== null && item.completed && finishesExercise(item.planned_exercises?.planned_sets ?? 3, item.set_logs, setNumber)) {
+      flash(`${item.exercises.name} complete`, "success");
+      advanceFrom(item.id);
     }
   };
 
