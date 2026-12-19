@@ -87,7 +87,7 @@ PROFILES = {
 }
 
 # setup answers: a sore knee and a dairy allergy
-INTAKE = {"goal": "muscle", "experience": "some", "days": [1, 2, 4], "session_minutes": 45, "equipment": ["gym"], "injuries": ["knee"],
+INTAKE = {"birth_year": 1990, "goal": "muscle", "experience": "some", "days": [1, 2, 4], "session_minutes": 45, "equipment": ["gym"], "injuries": ["knee"],
           "injury_note": "hurts on deep bending", "training_caution": False, "see_professional": False, "diet": "vegetarian", "allergies": ["dairy"], "meals": 3, "cuisine": "south"}
 
 # (session, ISO weekday 1..7, [(exercise, sets, rep_target, rep_min, rep_max)])
@@ -243,7 +243,7 @@ class Fixture:
         return [f for f in FOODS if f["code"] == code][:1]
 
     def _t_intake_profile(self, _: dict) -> list[dict]:
-        return [{"answers": INTAKE}] if self.intake else []
+        return [{"status": "completed", "answers": INTAKE}] if self.intake else []
 
     def _t_session_skips(self, _: dict) -> list[dict]:
         return []

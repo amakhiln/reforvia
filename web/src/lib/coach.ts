@@ -8,6 +8,7 @@ export type CoachCard =
   | { kind: "progress"; exercise: string; points: { date: string; est_1rm_kg: number; top_set: string }[]; next_load_kg: number | null }
   | { kind: "bests"; rows: { exercise: string; set: string; est_1rm_kg: number | null; date: string }[] }
   | { kind: "targets"; calories: number; protein_g: number; fat_g: number; carbs_g: number; goal: "lose" | "maintain" | "gain"; expected_change_kg_per_week: number; maintenance_kcal: number; floor_applied: boolean }
+  | { kind: "huddle"; gate: "full" | "coach_only" }
   | { kind: "food"; food: string; grams: number; energy_kcal: number; protein_g: number; fat_g: number; carbs_g: number; fibre_g: number; energy_derived: boolean };
 
 export type ProposalStatus = "pending" | "applied" | "rejected" | "expired" | "failed" | "replaced";
