@@ -6,7 +6,7 @@ const STARTERS = [
   "What should I lift next session?",
   "How has my lat pulldown progressed?",
   "Review my last two weeks of training",
-  "Am I doing enough weekly volume?",
+  "Build me a new plan with the Coach and Nutrition",
 ];
 
 export default function CoachPage() {

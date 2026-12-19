@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { BarChart, ChartCard, LineChart } from "@/components/charts";
 import { formatCompact } from "@/lib/chartMath";
 import type { CoachCard } from "@/lib/coach";
@@ -81,6 +82,22 @@ export function CoachCardView({ card }: { card: CoachCard }) {
           {card.floor_applied ? " A safe minimum applied, so the change is slower." : ""}
         </p>
       </section>
+    );
+  }
+
+  if (card.kind === "huddle") {
+    return (
+      <Link href="/huddle" className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4" aria-label="Start a plan huddle">
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">Start a plan huddle</span>
+          <span className="mt-0.5 block text-sm text-muted">
+            {card.gate === "coach_only"
+              ? "The Coach builds your week. You approve it before anything changes."
+              : "The Coach and the Nutrition guide plan your week. You approve it before anything changes."}
+          </span>
+        </span>
+        <span className="tag text-accent">Start</span>
+      </Link>
     );
   }
 

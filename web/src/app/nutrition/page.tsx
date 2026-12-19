@@ -6,7 +6,7 @@ const STARTERS = [
   "What are my daily targets?",
   "Which foods are high in protein?",
   "How much protein is in 100 g of chana dal?",
-  "How are my targets worked out?",
+  "Build me a new plan with the Coach and Nutrition",
 ];
 
 export default function NutritionPage() {

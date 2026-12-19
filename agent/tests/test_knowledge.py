@@ -67,3 +67,33 @@ def test_long_sections_split_and_quotes_are_escaped():
     assert [t for t, _ in parts] == ["T (part 1)", "T (part 2)"]
     out = asap.sql([{"module": 3, "section": "3.5", "title": "Don't", "body": "it's", "tags": ["a"]}])
     assert "'Don''t'" in out and "'it''s'" in out and "on conflict" in out
+
+
+# ---- offer_huddle: the chat only ever shows a Start card; the gate decides whether there is one
+from coach.agents import AGENTS as _AGENTS  # noqa: E402
+from coach.cards import card_for  # noqa: E402
+from coach.tools import offer_huddle  # noqa: E402
+
+DONE = {"status": "completed", "answers": {"training_caution": False, "see_professional": False, "birth_year": 1990, "goal": "muscle", "experience": "some",
+        "days": [1, 3, 5], "session_minutes": 45, "equipment": ["gym"], "injuries": ["none"]}}
+
+
+async def _offer(row):
+    c, _ = cfg({"intake_profile": [row] if row else []})
+    return json.loads(await offer_huddle.ainvoke({}, config=c))
+
+
+async def test_offer_huddle_follows_the_gate_and_gives_a_card_only_when_allowed():
+    full = await _offer(DONE)
+    assert full["gate"] == "full" and card_for("offer_huddle", json.dumps(full)) == {"kind": "huddle", "gate": "full"}
+    coach_only = await _offer({**DONE, "answers": {**DONE["answers"], "see_professional": True}})
+    assert coach_only["gate"] == "coach_only" and "no Nutrition turn" in coach_only["message"]
+    assert card_for("offer_huddle", json.dumps(coach_only))["gate"] == "coach_only"
+    for row, gate in ((None, "finish_setup"), ({**DONE, "answers": {**DONE["answers"], "training_caution": True}}, "see_doctor")):
+        out = await _offer(row)
+        assert out["gate"] == gate and card_for("offer_huddle", json.dumps(out)) is None
+
+
+def test_both_chats_can_offer_the_huddle_but_via_cannot():
+    assert all("offer_huddle" in {t.name for t in _AGENTS[a].tools} for a in ("coach", "nutrition"))
+    assert "offer_huddle" not in {t.name for t in _AGENTS["via"].tools}

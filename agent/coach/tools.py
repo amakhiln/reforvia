@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import tool
 
+from .huddle import gate as huddle_gate
 from .memory import KINDS, resolve
 from .nutrition import targets as nutrition_targets
 from .pending import supersede
@@ -349,6 +350,19 @@ async def portion_nutrition(code: str, grams: float, config: RunnableConfig = No
 
 
 @tool
+async def offer_huddle(config: RunnableConfig = None) -> str:  # type: ignore[assignment]
+    """Offer the plan huddle, where the Coach and the Nutrition guide build a whole new weekly plan together. Call it when the user asks for a new plan, to plan their week, or for the Coach and Nutrition to work together. It only shows a Start button; nothing starts or changes until the user taps it. Not for small edits to the current plan (use propose_plan_change)."""
+    rows = await _sb(config).select("intake_profile", {"select": "status,answers", "limit": "1"})
+    g = huddle_gate(rows[0] if rows else None, _today(config))
+    if g == "see_doctor":
+        return _json({"gate": g, "message": "No huddle. Tell the user, kindly and briefly: please check with a doctor before training. They can still log workouts here."})
+    if g == "finish_setup":
+        return _json({"gate": g, "message": "Setup is not finished, so there is no huddle yet. Tell the user to finish setting up with Via first (the Today screen has a card for it)."})
+    note = " The plan will come from the Coach alone, with no Nutrition turn or food targets, because of their health answers." if g == "coach_only" else ""
+    return _json({"gate": g, "message": "A Start button is shown to the user. Nothing has started: tell them to tap it." + note})
+
+
+@tool
 async def search_knowledge(query: str, config: RunnableConfig = None) -> str:  # type: ignore[assignment]
     """Look up general training knowledge from the trainer course notes: exercise technique and common errors, training principles (progressive overload, specificity, recovery, FITT), sets, reps and rest, warm-up and cool-down, and injury prevention. Use a few plain keywords (e.g. 'goblet squat', 'progressive overload', 'warm-up'). It returns up to 3 notes; it holds nothing about this user, so never use it for their numbers."""
     rows = await _sb(config).rpc("search_knowledge", {"q": (query or "")[:200], "lim": 3})
@@ -357,7 +371,7 @@ async def search_knowledge(query: str, config: RunnableConfig = None) -> str:  #
     return _json({"source": rows[0]["source_note"], "notes": [{"title": r["title"], "section": r["section"], "text": r["body"]} for r in rows]})
 
 
-TOOLS = [search_knowledge, propose_plan_change, get_weekly_review, propose_memory, get_my_plan, get_recent_workouts, find_exercise, get_exercise_guide, get_exercise_progress, get_weekly_volume, get_personal_bests]
+TOOLS = [offer_huddle, search_knowledge, propose_plan_change, get_weekly_review, propose_memory, get_my_plan, get_recent_workouts, find_exercise, get_exercise_guide, get_exercise_progress, get_weekly_volume, get_personal_bests]
 
 TOOL_LABELS = {
     "get_my_plan": "Checking your plan",
@@ -373,5 +387,6 @@ TOOL_LABELS = {
     "get_nutrition_targets": "Working out your targets",
     "search_foods": "Searching foods",
     "search_knowledge": "Checking the course notes",
+    "offer_huddle": "Checking you can start a huddle",
     "portion_nutrition": "Calculating the portion",
 }

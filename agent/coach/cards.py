@@ -44,6 +44,8 @@ def card_for(tool: str, result: str) -> dict[str, Any] | None:
     if tool == "portion_nutrition" and "food" in data:
         keys = ("food", "grams", "energy_kcal", "protein_g", "fat_g", "carbs_g", "fibre_g", "energy_derived")
         return {"kind": "food", **{k: data[k] for k in keys}}
+    if tool == "offer_huddle" and data.get("gate") in ("full", "coach_only"):
+        return {"kind": "huddle", "gate": data["gate"]}
     if tool == "get_personal_bests":
         rows = data.get("bests", [])[:6]
         return {"kind": "bests", "rows": rows} if rows else None
