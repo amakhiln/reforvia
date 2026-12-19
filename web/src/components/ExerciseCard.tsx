@@ -8,6 +8,7 @@ import { ExerciseDetails } from "./ExerciseDetails";
 import { SetRow, type SetValues } from "./SetRow";
 import { formatShortDate } from "@/lib/dates";
 import { formatKg, placeholderForSet, suggestNext } from "@/lib/progression";
+import { focusOf } from "@/lib/muscles";
 import { defaultRep } from "@/lib/repTarget";
 import { withRir } from "@/lib/rir";
 import type { PreviousSet, WorkoutExercise } from "@/lib/types";
@@ -67,6 +68,7 @@ export function ExerciseCard(props: Props) {
   }, [previous, timed]);
 
   const done = item.completed;
+  const focus = useMemo(() => focusOf(ex.name, ex.main_muscles), [ex.name, ex.main_muscles]);
 
   return (
     <section
@@ -111,6 +113,16 @@ export function ExerciseCard(props: Props) {
 
       {open && (
         <div className="space-y-4 border-t border-line px-4 pb-4 pt-4">
+          {focus.length > 0 && (
+            <ul aria-label="Muscles trained" className="flex flex-wrap gap-2">
+              {focus.map((f) => (
+                <li key={f.area} className="rounded-full bg-accent-soft px-3 py-1.5 text-sm leading-none">
+                  <span className="font-semibold">{f.area}</span>
+                  <span className="text-muted"> · {f.part}</span>
+                </li>
+              ))}
+            </ul>
+          )}
           {(lastSummary || suggestion.kind !== "first") && (
             <div className="rounded-xl bg-accent-soft px-3.5 py-3 text-sm">
               {lastSummary && (

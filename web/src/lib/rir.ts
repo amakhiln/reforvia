@@ -10,3 +10,8 @@ export const rirLabel = (r: number) => (r >= TOP ? `${TOP}+` : String(r));
 export const toggleRir = (current: number | null, picked: number): number | null => (current === picked ? null : picked);
 
 export const withRir = (text: string, rir: number | null | undefined) => (rir == null ? text : `${text} (RIR ${rirLabel(rir)})`);
+
+/** True when this set is the one that finishes the exercise: every planned set is logged and it is the last of them. The
+ * RIR for that set is the last thing to enter, so the screen moves on only after it. */
+export const finishesExercise = (plannedSets: number, logs: { set_number: number }[], setNumber: number) =>
+  logs.length >= plannedSets && setNumber === Math.max(...logs.map((l) => l.set_number));
