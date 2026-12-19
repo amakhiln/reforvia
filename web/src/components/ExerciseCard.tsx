@@ -116,8 +116,8 @@ export function ExerciseCard(props: Props) {
           {focus.length > 0 && (
             <ul aria-label="Muscles trained" className="flex flex-wrap gap-2">
               {focus.map((f) => (
-                <li key={f.area} className="rounded-full bg-accent-soft px-3 py-1.5 text-sm leading-none">
-                  <span className="font-semibold">{f.area}</span>
+                <li key={f.group} className="rounded-full bg-accent-soft px-3 py-1.5 text-sm leading-none">
+                  <span className="font-semibold">{f.group}</span>
                   <span className="text-muted"> · {f.part}</span>
                 </li>
               ))}
